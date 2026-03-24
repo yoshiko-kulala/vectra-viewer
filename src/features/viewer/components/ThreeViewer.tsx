@@ -74,10 +74,15 @@ export function ThreeViewer({
   const annotationMarkerByIdRef = useRef<Map<string, THREE.Mesh>>(new Map())
   const lastFittedDataRef = useRef<PointCloudData | null>(null)
   const pointSizeRef = useRef(pointSize)
+  const annotationsVisibleRef = useRef(annotationsVisible)
 
   useEffect(() => {
     pointSizeRef.current = pointSize
   }, [pointSize])
+
+  useEffect(() => {
+    annotationsVisibleRef.current = annotationsVisible
+  }, [annotationsVisible])
 
   useEffect(() => {
     const mountNode = mountRef.current
@@ -116,7 +121,7 @@ export function ThreeViewer({
 
     const pickAnnotationAtClientPoint = (clientX: number, clientY: number) => {
       const group = annotationGroupRef.current
-      if (group === null || annotationsVisible === false) {
+      if (group === null || annotationsVisibleRef.current === false) {
         return null
       }
 
@@ -280,7 +285,7 @@ export function ThreeViewer({
       controlsRef.current = null
       lastFittedDataRef.current = null
     }
-  }, [annotationsVisible, onAnnotationSelect, onResetViewReady])
+  }, [onAnnotationSelect, onResetViewReady])
 
   useEffect(() => {
     const scene = sceneRef.current
