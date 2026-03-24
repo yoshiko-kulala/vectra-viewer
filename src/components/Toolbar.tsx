@@ -9,6 +9,8 @@ type ToolbarProps = {
   onLoadLasFile: (file: File) => void
   onLoadSampleAnnotations: () => void
   onToggleAnnotations: () => void
+  onTogglePlacementMode: () => void
+  annotationPlacementMode: boolean
   annotationsVisible: boolean
   onDisplayModeChange: (mode: DisplayMode) => void
   onPointSizeChange: (size: number) => void
@@ -29,6 +31,8 @@ export function Toolbar({
   onLoadLasFile,
   onLoadSampleAnnotations,
   onToggleAnnotations,
+  onTogglePlacementMode,
+  annotationPlacementMode,
   annotationsVisible,
   onDisplayModeChange,
   onPointSizeChange,
@@ -98,6 +102,14 @@ export function Toolbar({
         </button>
         <button type='button' onClick={onToggleAnnotations}>
           Annotations {annotationsVisible ? 'ON' : 'OFF'}
+        </button>
+
+        <button
+          type='button'
+          className={annotationPlacementMode ? 'toolbar-toggle is-active' : 'toolbar-toggle'}
+          onClick={onTogglePlacementMode}
+        >
+          Placement {annotationPlacementMode ? 'ON' : 'OFF'}
         </button>
 
         <label className='control-label' htmlFor='display-mode-select'>

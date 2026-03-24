@@ -27,6 +27,7 @@ export function AppShell() {
   const [annotationError, setAnnotationError] = useState<string | null>(null)
   const [annotations, setAnnotations] = useState<Annotation[]>([])
   const [annotationsVisible, setAnnotationsVisible] = useState(true)
+  const [annotationPlacementMode, setAnnotationPlacementMode] = useState(false)
   const [selectedAnnotationId, setSelectedAnnotationId] = useState<string | null>(null)
   const [focusRequestNonce, setFocusRequestNonce] = useState(0)
   const [displayMode, setDisplayMode] = useState<DisplayMode>('mono')
@@ -40,8 +41,6 @@ export function AppShell() {
   useEffect(() => {
     sidebarWidthRef.current = sidebarWidth
   }, [sidebarWidth])
-
-
   const updatePointCloudData = useCallback((data: PointCloudData | null) => {
     setPointCloudData(data)
     setDisplayMode((current) => resolveDisplayMode(data, current))
@@ -161,10 +160,45 @@ export function AppShell() {
     })
   }, [])
 
+  const handleTogglePlacementMode = useCallback(() => {
+    setAnnotationPlacementMode((prev) => prev === false)
+  }, [])
+
   const handleSelectAnnotationFromSidebar = useCallback((annotationId: string) => {
     setSelectedAnnotationId(annotationId)
     setFocusRequestNonce((prev) => prev + 1)
   }, [])
+
+  const handleAnnotationCreate = useCallback((position: { x: number; y: number; z: number }) => {
+    let nextIndex = 1
+    const prefix = 'added_'
+
+    for (const annotation of annotations) {
+      if (annotation.id.startsWith(prefix) === false) {
+        continue
+      }
+
+      const parsed = Number(annotation.id.slice(prefix.length))
+      if (Number.isFinite(parsed)) {
+        nextIndex = Math.max(nextIndex, parsed + 1)
+      }
+    }
+
+    const createdId = prefix + String(nextIndex).padStart(3, '0')
+
+    setAnnotations((prev) => [
+      ...prev,
+      {
+        id: createdId,
+        title: 'New Annotation ' + String(nextIndex).padStart(3, '0'),
+        description: 'Created from viewer click.',
+        position,
+      },
+    ])
+
+    setAnnotationsVisible(true)
+    // New points are appended to the list; selection stays unchanged for now.
+  }, [annotations])
 
   const handleSidebarResizeStart = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
     event.preventDefault()
@@ -226,6 +260,8 @@ export function AppShell() {
         onLoadLasFile={handleLoadLasFile}
         onLoadSampleAnnotations={handleLoadSampleAnnotations}
         onToggleAnnotations={handleToggleAnnotations}
+        onTogglePlacementMode={handleTogglePlacementMode}
+        annotationPlacementMode={annotationPlacementMode}
         annotationsVisible={annotationsVisible}
         onDisplayModeChange={setDisplayMode}
         onPointSizeChange={setPointSize}
@@ -245,12 +281,14 @@ export function AppShell() {
           pointCloudData={pointCloudData}
           annotations={annotations}
           annotationsVisible={annotationsVisible}
+          annotationPlacementMode={annotationPlacementMode}
           displayMode={displayMode}
           pointSize={pointSize}
           monoColor={monoColor}
           selectedAnnotationId={selectedAnnotationId}
           focusRequest={focusRequest}
           onAnnotationSelect={setSelectedAnnotationId}
+          onAnnotationCreate={handleAnnotationCreate}
           onResetViewReady={handleResetViewReady}
         />
         <div

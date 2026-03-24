@@ -83,6 +83,12 @@ body {
   cursor: default;
 }
 
+.toolbar-toggle.is-active {
+  border-color: #5f8fd1;
+  background: #21406a;
+  color: #eff6ff;
+}
+
 .file-input {
   display: none;
 }

@@ -18,12 +18,14 @@ type ThreeViewerProps = {
   pointCloudData: PointCloudData | null
   annotations: Annotation[]
   annotationsVisible: boolean
+  annotationPlacementMode: boolean
   displayMode: DisplayMode
   pointSize: number
   monoColor: string
   selectedAnnotationId: string | null
   focusRequest: AnnotationFocusRequest | null
   onAnnotationSelect: (annotationId: string | null) => void
+  onAnnotationCreate: (position: { x: number; y: number; z: number }) => void
   onResetViewReady: (resetView: (() => void) | null) => void
 }
 
@@ -67,12 +69,14 @@ export function ThreeViewer({
   pointCloudData,
   annotations,
   annotationsVisible,
+  annotationPlacementMode,
   displayMode,
   pointSize,
   monoColor,
   selectedAnnotationId,
   focusRequest,
   onAnnotationSelect,
+  onAnnotationCreate,
   onResetViewReady,
 }: ThreeViewerProps) {
   const mountRef = useRef<HTMLDivElement | null>(null)
@@ -85,6 +89,8 @@ export function ThreeViewer({
   const lastFittedDataRef = useRef<PointCloudData | null>(null)
   const pointSizeRef = useRef(pointSize)
   const annotationsVisibleRef = useRef(annotationsVisible)
+  const annotationPlacementModeRef = useRef(annotationPlacementMode)
+  const onAnnotationCreateRef = useRef(onAnnotationCreate)
   const styleOptionsRef = useRef({
     mode: displayMode,
     pointSize,
@@ -98,6 +104,14 @@ export function ThreeViewer({
   useEffect(() => {
     annotationsVisibleRef.current = annotationsVisible
   }, [annotationsVisible])
+
+  useEffect(() => {
+    annotationPlacementModeRef.current = annotationPlacementMode
+  }, [annotationPlacementMode])
+
+  useEffect(() => {
+    onAnnotationCreateRef.current = onAnnotationCreate
+  }, [onAnnotationCreate])
 
   useEffect(() => {
     styleOptionsRef.current = {
@@ -141,6 +155,31 @@ export function ThreeViewer({
     const centerNdc = new THREE.Vector2(0, 0)
     let lastPointerButton: number | null = null
     let pointerDown: { x: number; y: number; button: number } | null = null
+
+    const getWorldPositionFromClientPoint = (clientX: number, clientY: number) => {
+      const rect = renderer.domElement.getBoundingClientRect()
+      if (rect.width === 0 || rect.height === 0) {
+        return null
+      }
+
+      const ndcX = ((clientX - rect.left) / rect.width) * 2 - 1
+      const ndcY = -(((clientY - rect.top) / rect.height) * 2 - 1)
+      raycaster.setFromCamera(new THREE.Vector2(ndcX, ndcY), camera)
+
+      const points = pointsRef.current
+      if (points !== null) {
+        raycaster.params.Points = {
+          threshold: Math.max(0.05, pointSizeRef.current * 3),
+        }
+        const intersects = raycaster.intersectObject(points, false)
+        if (intersects.length > 0) {
+          return intersects[0].point.clone()
+        }
+      }
+
+      const distanceToTarget = camera.position.distanceTo(controls.target)
+      return camera.position.clone().add(raycaster.ray.direction.clone().multiplyScalar(distanceToTarget))
+    }
 
     const pickAnnotationAtClientPoint = (clientX: number, clientY: number) => {
       const group = annotationGroupRef.current
@@ -218,6 +257,18 @@ export function ThreeViewer({
 
       const moveDistance = Math.hypot(event.clientX - down.x, event.clientY - down.y)
       if (moveDistance > 4) {
+        return
+      }
+
+      if (annotationPlacementModeRef.current) {
+        const position = getWorldPositionFromClientPoint(event.clientX, event.clientY)
+        if (position !== null) {
+          onAnnotationCreateRef.current({
+            x: position.x,
+            y: position.y,
+            z: position.z,
+          })
+        }
         return
       }
 
