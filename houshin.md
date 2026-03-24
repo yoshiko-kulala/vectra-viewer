@@ -842,3 +842,38 @@ Codex は以下を守ること。
 * intensity カラーマップ選択
 * 複数点群切替
 * URL パラメータによるシーン共有
+---
+
+## 21. 追加マイルストーン（実施済み）
+
+本仕様書の Milestone 0〜9 実装過程で、実運用上必要となった追加対応を以下に記録する。
+
+### 21.1 互換性・読み込み安定化
+
+* LAS 1.4 対応および `LAS contains no points` 誤判定修正
+* sample LAS 判定強化（HTML 誤取得時の明示エラー）
+* ローカル `.pcd` 読み込み UI 追加（`Load PCD File`）
+
+### 21.2 パフォーマンス・軽量化追加
+
+* 大規模 LAS の描画クラッシュ回避（初期描画点数上限 + サンプリング）
+* mode / point size / mono color 更新時の geometry 再生成回避
+
+### 21.3 カメラ・操作性改善
+
+* mode / point size 変更時の視点飛び修正
+* 回転中心を画面中心寄りに補正
+* annotation ON/OFF 切替時に点群が消える不具合修正
+
+### 21.4 annotation UX 改善
+
+* サイドバー annotation リスト表示
+* リスト選択時のカメラフォーカス移動
+* サイドバー幅のドラッグリサイズ
+* レイアウト調整（viewer 高さ抑制 + sidebar 縦スクロール）
+
+### 21.5 添付表示改善
+
+* annotation 添付の PDF / text プレビュー表示（sidebar 内）
+* 添付パス解決ロジック追加（相対パスを `/sample-data/` 基準で解決）
+
