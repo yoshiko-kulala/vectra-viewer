@@ -10,7 +10,8 @@ test('app loads sample pcd and keeps las actions available', async ({ page }) =>
 
   await page.getByRole('button', { name: 'Load Sample PCD' }).click()
 
-  await expect(page.getByText('Loaded points: 12')).toBeVisible()
+  await expect(page.getByText('Rendered points: 12')).toBeVisible()
+  await expect(page.getByText('Source points: 12')).toBeVisible()
   await expect(page.getByText('Source: sample.pcd (embedded)')).toBeVisible()
   await expect(page.locator('.viewer-canvas-container')).toHaveAttribute('data-point-count', '12')
 })

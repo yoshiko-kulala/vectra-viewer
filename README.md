@@ -39,10 +39,16 @@ Open `http://localhost:5173`.
 - `Load Sample PCD`: loads embedded sample PCD and renders it.
 - `Load Sample LAS`: loads local LAS from `/sample-data/map0_converted.las` if present.
 - `Load LAS File`: loads user-selected `.las` file from local machine.
-- Sidebar shows source label, point count, and RGB/intensity availability.
+- Sidebar shows source label, rendered/source point counts, sampling status, and RGB/intensity availability.
 - LAS parser supports common point formats:
   - 0, 1, 2, 3, 6, 7, 8
   - LAS 1.0 to 1.4 (LAZ excluded)
+
+## Large LAS Handling
+
+- To avoid browser crashes on very large LAS files, initial render point count is automatically capped.
+- Default cap is `800,000` points.
+- If source point count exceeds the cap, points are uniformly sampled (`sampleStep` shown in sidebar).
 
 ## Test Data Policy
 
@@ -54,3 +60,4 @@ Open `http://localhost:5173`.
 
 - Display mode switching (RGB/intensity/mono) is planned in Milestone 4.
 - LAZ (compressed LAS) is currently out of scope.
+- If sample LAS is missing, Vite may return `index.html`; the app now shows an explicit guidance error.

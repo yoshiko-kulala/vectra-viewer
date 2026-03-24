@@ -86,6 +86,9 @@ export function toPointCloudData(points: THREE.Points): PointCloudData {
     colors,
     intensity,
     pointCount,
+    sourcePointCount: pointCount,
+    sampled: false,
+    sampleStep: 1,
     bounds: computeBounds(positions),
     attributes: {
       hasRGB: Boolean(colors && colors.length > 0),

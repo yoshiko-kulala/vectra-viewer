@@ -15,13 +15,14 @@ type LasHeader = {
   offsetZ: number
 }
 
+type ParseLasOptions = {
+  maxPoints?: number
+}
+
+export const DEFAULT_MAX_RENDER_POINTS = 800_000
+
 function readSignature(view: DataView): string {
-  return String.fromCharCode(
-    view.getUint8(0),
-    view.getUint8(1),
-    view.getUint8(2),
-    view.getUint8(3),
-  )
+  return String.fromCharCode(view.getUint8(0), view.getUint8(1), view.getUint8(2), view.getUint8(3))
 }
 
 function computePointCount(view: DataView, versionMinor: number): number {
@@ -48,7 +49,7 @@ function parseHeader(buffer: ArrayBuffer): LasHeader {
   const versionMajor = view.getUint8(24)
   const versionMinor = view.getUint8(25)
   if (versionMajor !== 1 || versionMinor > 4) {
-    throw new Error(`Unsupported LAS version ${versionMajor}.${versionMinor}.`) 
+    throw new Error(`Unsupported LAS version ${versionMajor}.${versionMinor}.`)
   }
 
   const pointFormatRaw = view.getUint8(104)
@@ -59,7 +60,7 @@ function parseHeader(buffer: ArrayBuffer): LasHeader {
   const pointFormat = pointFormatRaw & 0x3f
   const supportedFormats = new Set([0, 1, 2, 3, 6, 7, 8])
   if (!supportedFormats.has(pointFormat)) {
-    throw new Error(`Unsupported point format ${pointFormat}.`) 
+    throw new Error(`Unsupported point format ${pointFormat}.`)
   }
 
   const pointRecordLength = view.getUint16(105, true)
@@ -140,64 +141,96 @@ function computeBounds(positions: Float32Array): PointCloudData['bounds'] {
   }
 }
 
-export function parseLasToPointCloudData(buffer: ArrayBuffer): PointCloudData {
+function normalizeColor(value: number, from16Bit: boolean): number {
+  if (from16Bit) {
+    return Math.min(255, Math.floor(value / 256))
+  }
+  return Math.min(255, Math.round(value))
+}
+
+export function parseLasToPointCloudData(
+  buffer: ArrayBuffer,
+  options: ParseLasOptions = {},
+): PointCloudData {
   const header = parseHeader(buffer)
   const view = new DataView(buffer)
 
-  const positions = new Float32Array(header.pointCount * 3)
-  const intensity = new Float32Array(header.pointCount)
+  const maxPoints = Math.max(1, options.maxPoints ?? DEFAULT_MAX_RENDER_POINTS)
+  const sampleStep = header.pointCount > maxPoints ? Math.ceil(header.pointCount / maxPoints) : 1
+  const sampledPointCount = Math.ceil(header.pointCount / sampleStep)
+
+  const positions = new Float32Array(sampledPointCount * 3)
+  const intensity = new Float32Array(sampledPointCount)
 
   const rgbOffset = getRgbOffset(header.pointFormat)
-  const rawColors = rgbOffset === null ? null : new Uint16Array(header.pointCount * 3)
+  const rawColors = rgbOffset === null ? null : new Uint16Array(sampledPointCount * 3)
   let has16BitColor = false
 
-  for (let i = 0; i < header.pointCount; i += 1) {
-    const base = header.pointDataOffset + i * header.pointRecordLength
+  let sampledIndex = 0
+
+  for (let sourceIndex = 0; sourceIndex < header.pointCount; sourceIndex += sampleStep) {
+    const base = header.pointDataOffset + sourceIndex * header.pointRecordLength
+    if (base + header.pointRecordLength > buffer.byteLength) {
+      break
+    }
 
     const x = view.getInt32(base, true) * header.scaleX + header.offsetX
     const y = view.getInt32(base + 4, true) * header.scaleY + header.offsetY
     const z = view.getInt32(base + 8, true) * header.scaleZ + header.offsetZ
 
-    positions[i * 3] = x
-    positions[i * 3 + 1] = y
-    positions[i * 3 + 2] = z
+    positions[sampledIndex * 3] = x
+    positions[sampledIndex * 3 + 1] = y
+    positions[sampledIndex * 3 + 2] = z
 
-    intensity[i] = view.getUint16(base + 12, true)
+    intensity[sampledIndex] = view.getUint16(base + 12, true)
 
     if (rawColors && rgbOffset !== null) {
       const r = view.getUint16(base + rgbOffset, true)
       const g = view.getUint16(base + rgbOffset + 2, true)
       const b = view.getUint16(base + rgbOffset + 4, true)
 
-      rawColors[i * 3] = r
-      rawColors[i * 3 + 1] = g
-      rawColors[i * 3 + 2] = b
+      rawColors[sampledIndex * 3] = r
+      rawColors[sampledIndex * 3 + 1] = g
+      rawColors[sampledIndex * 3 + 2] = b
 
       if (r > 255 || g > 255 || b > 255) {
         has16BitColor = true
       }
     }
+
+    sampledIndex += 1
   }
+
+  if (sampledIndex === 0) {
+    throw new Error('LAS contains no readable points.')
+  }
+
+  const effectivePositions =
+    sampledIndex === sampledPointCount ? positions : positions.slice(0, sampledIndex * 3)
+  const effectiveIntensity = sampledIndex === sampledPointCount ? intensity : intensity.slice(0, sampledIndex)
 
   let colors: Uint8Array | undefined
   if (rawColors) {
-    colors = new Uint8Array(rawColors.length)
-    for (let i = 0; i < rawColors.length; i += 1) {
-      colors[i] = has16BitColor
-        ? Math.min(255, Math.floor(rawColors[i] / 256))
-        : Math.min(255, Math.round(rawColors[i]))
+    const effectiveRawColors =
+      sampledIndex === sampledPointCount ? rawColors : rawColors.slice(0, sampledIndex * 3)
+    colors = new Uint8Array(effectiveRawColors.length)
+    for (let i = 0; i < effectiveRawColors.length; i += 1) {
+      colors[i] = normalizeColor(effectiveRawColors[i], has16BitColor)
     }
   }
 
   return {
-    positions,
+    positions: effectivePositions,
     colors,
-    intensity,
-    pointCount: header.pointCount,
-    bounds: computeBounds(positions),
+    intensity: effectiveIntensity,
+    pointCount: sampledIndex,
+    sourcePointCount: header.pointCount,
+    sampled: sampleStep > 1,
+    sampleStep,
+    bounds: computeBounds(effectivePositions),
     attributes: {
       hasRGB: Boolean(colors && colors.length > 0),
-      hasIntensity: intensity.length > 0,
+      hasIntensity: effectiveIntensity.length > 0,
     },
   }
 }
@@ -218,5 +251,23 @@ export async function loadLasFromUrl(url: string): Promise<PointCloudData> {
   }
 
   const buffer = await response.arrayBuffer()
+  if (buffer.byteLength < 4) {
+    throw new Error(`Sample LAS at ${url} is empty or invalid.`)
+  }
+
+  const signature = String.fromCharCode(
+    new Uint8Array(buffer, 0, 1)[0],
+    new Uint8Array(buffer, 1, 1)[0],
+    new Uint8Array(buffer, 2, 1)[0],
+    new Uint8Array(buffer, 3, 1)[0],
+  )
+
+  if (signature !== 'LASF') {
+    throw new Error(
+      `Sample LAS at ${url} is not a LAS binary. ` +
+        'If the file is missing, Vite may return index.html. Place the LAS file under public/sample-data/.',
+    )
+  }
+
   return loadLasFromArrayBuffer(buffer)
 }
