@@ -4,9 +4,10 @@ Lightweight point cloud viewer for the web.
 
 ## Current Status
 
-- Milestone 0 completed.
-- Project scaffold: Vite + React + TypeScript.
-- Basic UI layout available (toolbar / viewer area / sidebar).
+- Milestone 1 completed.
+- Vite + React + TypeScript project scaffold.
+- three.js base viewer is running with OrbitControls.
+- Reset View button is implemented.
 - Test foundation enabled (Vitest + Playwright).
 
 ## Requirements
@@ -33,19 +34,12 @@ Open `http://localhost:5173`.
 - `npm run test:e2e`: run e2e tests (Playwright)
 - `npm run format`: run Prettier check
 
-## Sample Data
+## Test Data Policy
 
-Sample files are available in `public/sample-data/`.
-
-- `map0_converted.las`
-- `map0_0_converted.las`
-- `annotations.yaml`
-- `docs/note_001.txt`
-- `docs/guide_a.pdf` (placeholder)
-
-Original LAS test files are also preserved in `test_data/`.
+- Test data is **not tracked by Git**.
+- Place local test files under `test_data/` or `public/sample-data/` as needed.
 
 ## Notes
 
-- Current viewer panel is a scaffold. three.js integration starts from Milestone 1.
-- `annotations.yaml` and `guide_a.pdf` are placeholder data for upcoming milestones.
+- Point cloud loading is not implemented yet (planned from Milestone 2 onward).
+- Current scene renders an empty viewer with grid/axes for baseline operation checks.
