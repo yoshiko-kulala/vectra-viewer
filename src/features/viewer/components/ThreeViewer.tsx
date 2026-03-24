@@ -13,14 +13,20 @@ type ThreeViewerProps = {
   displayMode: DisplayMode
   pointSize: number
   monoColor: string
+  selectedAnnotationId: string | null
+  onAnnotationSelect: (annotationId: string | null) => void
   onResetViewReady: (resetView: (() => void) | null) => void
 }
 
 const DEFAULT_CAMERA_POSITION = new THREE.Vector3(4, 4, 4)
+const ANNOTATION_MARKER_BASE = '#ff5f5f'
+const ANNOTATION_MARKER_BASE_EMISSIVE = '#8f1f1f'
+const ANNOTATION_MARKER_SELECTED = '#ffd166'
+const ANNOTATION_MARKER_SELECTED_EMISSIVE = '#a66300'
 
 function fitCameraToData(camera: THREE.PerspectiveCamera, controls: OrbitControls, data: PointCloudData) {
   const bounds = data.bounds
-  if (!bounds) {
+  if (bounds === undefined) {
     return
   }
 
@@ -38,6 +44,16 @@ function fitCameraToData(camera: THREE.PerspectiveCamera, controls: OrbitControl
   controls.update()
 }
 
+function applyAnnotationMarkerStyle(marker: THREE.Mesh, selected: boolean) {
+  const material = marker.material
+  if (material instanceof THREE.MeshStandardMaterial === false) {
+    return
+  }
+
+  material.color.set(selected ? ANNOTATION_MARKER_SELECTED : ANNOTATION_MARKER_BASE)
+  material.emissive.set(selected ? ANNOTATION_MARKER_SELECTED_EMISSIVE : ANNOTATION_MARKER_BASE_EMISSIVE)
+}
+
 export function ThreeViewer({
   pointCloudData,
   annotations,
@@ -45,6 +61,8 @@ export function ThreeViewer({
   displayMode,
   pointSize,
   monoColor,
+  selectedAnnotationId,
+  onAnnotationSelect,
   onResetViewReady,
 }: ThreeViewerProps) {
   const mountRef = useRef<HTMLDivElement | null>(null)
@@ -53,6 +71,7 @@ export function ThreeViewer({
   const controlsRef = useRef<OrbitControls | null>(null)
   const pointsRef = useRef<THREE.Points | null>(null)
   const annotationGroupRef = useRef<THREE.Group | null>(null)
+  const annotationMarkerByIdRef = useRef<Map<string, THREE.Mesh>>(new Map())
   const lastFittedDataRef = useRef<PointCloudData | null>(null)
   const pointSizeRef = useRef(pointSize)
 
@@ -62,7 +81,7 @@ export function ThreeViewer({
 
   useEffect(() => {
     const mountNode = mountRef.current
-    if (!mountNode) {
+    if (mountNode === null) {
       return
     }
 
@@ -93,10 +112,43 @@ export function ThreeViewer({
     const raycaster = new THREE.Raycaster()
     const centerNdc = new THREE.Vector2(0, 0)
     let lastPointerButton: number | null = null
+    let pointerDown: { x: number; y: number; button: number } | null = null
+
+    const pickAnnotationAtClientPoint = (clientX: number, clientY: number) => {
+      const group = annotationGroupRef.current
+      if (group === null || annotationsVisible === false) {
+        return null
+      }
+
+      const rect = renderer.domElement.getBoundingClientRect()
+      if (rect.width === 0 || rect.height === 0) {
+        return null
+      }
+
+      const ndcX = ((clientX - rect.left) / rect.width) * 2 - 1
+      const ndcY = -(((clientY - rect.top) / rect.height) * 2 - 1)
+
+      raycaster.setFromCamera(new THREE.Vector2(ndcX, ndcY), camera)
+      const intersects = raycaster.intersectObjects(group.children, true)
+
+      for (const hit of intersects) {
+        const object = hit.object
+        if (object instanceof THREE.Mesh === false) {
+          continue
+        }
+
+        const annotationId = object.userData.annotationId
+        if (typeof annotationId === 'string') {
+          return annotationId
+        }
+      }
+
+      return null
+    }
 
     const recenterOrbitTargetFromScreenCenter = () => {
       const points = pointsRef.current
-      if (!points) {
+      if (points === null) {
         return
       }
 
@@ -122,6 +174,27 @@ export function ThreeViewer({
 
     const handlePointerDown = (event: PointerEvent) => {
       lastPointerButton = event.button
+      pointerDown = {
+        x: event.clientX,
+        y: event.clientY,
+        button: event.button,
+      }
+    }
+
+    const handlePointerUp = (event: PointerEvent) => {
+      const down = pointerDown
+      pointerDown = null
+      if (down === null || down.button !== 0 || event.button !== 0) {
+        return
+      }
+
+      const moveDistance = Math.hypot(event.clientX - down.x, event.clientY - down.y)
+      if (moveDistance > 4) {
+        return
+      }
+
+      const selectedId = pickAnnotationAtClientPoint(event.clientX, event.clientY)
+      onAnnotationSelect(selectedId)
     }
 
     const handleControlStart = () => {
@@ -132,6 +205,7 @@ export function ThreeViewer({
     }
 
     renderer.domElement.addEventListener('pointerdown', handlePointerDown)
+    renderer.domElement.addEventListener('pointerup', handlePointerUp)
     controls.addEventListener('start', handleControlStart)
 
     const resetView = () => {
@@ -168,6 +242,7 @@ export function ThreeViewer({
       renderer.setAnimationLoop(null)
       controls.removeEventListener('start', handleControlStart)
       renderer.domElement.removeEventListener('pointerdown', handlePointerDown)
+      renderer.domElement.removeEventListener('pointerup', handlePointerUp)
       controls.dispose()
       renderer.dispose()
 
@@ -193,6 +268,8 @@ export function ThreeViewer({
         annotationGroupRef.current = null
       }
 
+      annotationMarkerByIdRef.current.clear()
+
       if (renderer.domElement.parentNode === mountNode) {
         mountNode.removeChild(renderer.domElement)
       }
@@ -203,14 +280,14 @@ export function ThreeViewer({
       controlsRef.current = null
       lastFittedDataRef.current = null
     }
-  }, [onResetViewReady])
+  }, [annotationsVisible, onAnnotationSelect, onResetViewReady])
 
   useEffect(() => {
     const scene = sceneRef.current
     const camera = cameraRef.current
     const controls = controlsRef.current
 
-    if (!scene || !camera || !controls) {
+    if (scene === null || camera === null || controls === null) {
       return
     }
 
@@ -221,7 +298,7 @@ export function ThreeViewer({
       pointsRef.current = null
     }
 
-    if (!pointCloudData) {
+    if (pointCloudData === null) {
       lastFittedDataRef.current = null
       return
     }
@@ -242,7 +319,7 @@ export function ThreeViewer({
 
   useEffect(() => {
     const scene = sceneRef.current
-    if (!scene) {
+    if (scene === null) {
       return
     }
 
@@ -261,37 +338,51 @@ export function ThreeViewer({
       annotationGroupRef.current = null
     }
 
-    if (!annotationsVisible || annotations.length === 0) {
+    annotationMarkerByIdRef.current.clear()
+
+    if (annotationsVisible === false || annotations.length === 0) {
       return
     }
 
     const group = new THREE.Group()
     const geometry = new THREE.SphereGeometry(0.08, 12, 12)
+    const markerById = new Map<string, THREE.Mesh>()
 
     for (const annotation of annotations) {
       const material = new THREE.MeshStandardMaterial({
-        color: '#ff5f5f',
-        emissive: '#8f1f1f',
+        color: ANNOTATION_MARKER_BASE,
+        emissive: ANNOTATION_MARKER_BASE_EMISSIVE,
       })
 
       const marker = new THREE.Mesh(geometry.clone(), material)
       marker.position.set(annotation.position.x, annotation.position.y, annotation.position.z)
-      marker.name = `annotation-marker:${annotation.id}`
+      marker.name = 'annotation-marker:' + annotation.id
+      marker.userData.annotationId = annotation.id
+      applyAnnotationMarkerStyle(marker, annotation.id === selectedAnnotationId)
+      markerById.set(annotation.id, marker)
       group.add(marker)
     }
 
     group.name = 'annotation-markers'
     scene.add(group)
     annotationGroupRef.current = group
-  }, [annotations, annotationsVisible])
+    annotationMarkerByIdRef.current = markerById
+  }, [annotations, annotationsVisible, selectedAnnotationId])
+
+  useEffect(() => {
+    for (const [annotationId, marker] of annotationMarkerByIdRef.current.entries()) {
+      applyAnnotationMarkerStyle(marker, annotationId === selectedAnnotationId)
+    }
+  }, [selectedAnnotationId])
 
   return (
-    <section className="viewer-panel" aria-label="Point cloud viewer">
+    <section className='viewer-panel' aria-label='Point cloud viewer'>
       <div
         ref={mountRef}
-        className="viewer-canvas-container"
+        className='viewer-canvas-container'
         data-point-count={pointCloudData?.pointCount ?? 0}
         data-annotation-count={annotationsVisible ? annotations.length : 0}
+        data-selected-annotation-id={selectedAnnotationId ?? ''}
       />
     </section>
   )

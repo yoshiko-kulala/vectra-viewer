@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-test('annotation yaml loads and marker visibility toggles', async ({ page }) => {
+test('annotation yaml loads, marker visibility toggles, and click updates sidebar', async ({ page }) => {
   await page.goto('/')
 
   await expect(page.getByRole('heading', { name: 'Vectra Viewer' })).toBeVisible()
@@ -10,8 +10,30 @@ test('annotation yaml loads and marker visibility toggles', async ({ page }) => 
   await expect(page.getByText('Annotations: 2')).toBeVisible()
   await expect(page.getByText('Annotation visibility: ON')).toBeVisible()
   await expect(page.locator('.viewer-canvas-container')).toHaveAttribute('data-annotation-count', '2')
+  await expect(page.getByText('No annotation selected.')).toBeVisible()
+
+  const canvas = page.locator('canvas.viewer-canvas')
+  const box = await canvas.boundingBox()
+  if (box === null) {
+    throw new Error('viewer canvas is not visible')
+  }
+
+  await canvas.click({
+    position: {
+      x: box.width / 2,
+      y: box.height / 2,
+    },
+  })
+
+  await expect(page.getByText('Selected annotation: signboard_001')).toBeVisible()
+  await expect(page.locator('.viewer-canvas-container')).toHaveAttribute(
+    'data-selected-annotation-id',
+    'signboard_001',
+  )
 
   await page.getByRole('button', { name: 'Annotations ON' }).click()
   await expect(page.getByText('Annotation visibility: OFF')).toBeVisible()
+  await expect(page.getByText('No annotation selected.')).toBeVisible()
   await expect(page.locator('.viewer-canvas-container')).toHaveAttribute('data-annotation-count', '0')
+  await expect(page.locator('.viewer-canvas-container')).toHaveAttribute('data-selected-annotation-id', '')
 })

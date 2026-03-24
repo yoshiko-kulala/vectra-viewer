@@ -4,11 +4,11 @@ Lightweight point cloud viewer for the web.
 
 ## Current Status
 
-- Milestone 5 completed.
+- Milestone 6 completed.
 - three.js base viewer with OrbitControls and Reset View.
 - PCD/LAS loading pipelines implemented.
 - Display modes implemented: mono / RGB / intensity.
-- YAML annotation loading and marker rendering implemented.
+- YAML annotation loading, marker rendering, marker selection, and sidebar detail display implemented.
 
 ## Requirements
 
@@ -34,12 +34,14 @@ Open `http://localhost:5173`.
 - `npm run test:e2e`: run e2e tests (Playwright)
 - `npm run format`: run Prettier check
 
-## Milestone 5 Features
+## Milestone 6 Features
 
 - `Load Sample YAML` loads annotation data from a bundled YAML sample string.
 - Annotation YAML is parsed and validated (`id/title/description/position/attachment`).
 - Annotation markers are rendered as visible red spheres in 3D space.
-- Annotation visibility can be toggled with `Annotations ON/OFF`.
+- Annotation visibility can be toggled with Annotations ON/OFF.
+- Annotation markers can be clicked in the viewer to select details in the sidebar.
+- Selected markers are highlighted and selection state is exposed for e2e checks.
 - YAML parse or validation errors are shown in the sidebar and do not crash the app.
 
 ## Display and Data Features
