@@ -61,7 +61,8 @@ body {
   gap: 8px;
 }
 
-.toolbar-right button {
+.toolbar-right button,
+.file-button {
   border: 1px solid #304a71;
   background: #16253a;
   color: #8da9cf;
@@ -69,9 +70,19 @@ body {
   padding: 6px 10px;
 }
 
-.toolbar-right button:enabled {
+.toolbar-right button:enabled,
+.file-button {
   color: #dce9ff;
   cursor: pointer;
+}
+
+.file-button.is-disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.file-input {
+  display: none;
 }
 
 .content-layout {
