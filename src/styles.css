@@ -182,3 +182,41 @@ body {
   height: 30px;
   padding: 2px;
 }
+
+.annotation-list {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.annotation-item {
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+  border: 1px solid #304a71;
+  background: #16253a;
+  color: #dce9ff;
+  border-radius: 8px;
+  padding: 8px 10px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.annotation-item:hover {
+  border-color: #4f6fa1;
+}
+
+.annotation-item.is-selected {
+  border-color: #ffd166;
+  box-shadow: 0 0 0 1px rgba(255, 209, 102, 0.45) inset;
+}
+
+.annotation-item-title {
+  font-size: 0.9rem;
+  line-height: 1.2;
+}
+
+.annotation-item-id {
+  font-size: 0.72rem;
+  color: #9eb7dc;
+}

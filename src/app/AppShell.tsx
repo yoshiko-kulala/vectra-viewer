@@ -28,6 +28,7 @@ export function AppShell() {
   const [annotations, setAnnotations] = useState<Annotation[]>([])
   const [annotationsVisible, setAnnotationsVisible] = useState(true)
   const [selectedAnnotationId, setSelectedAnnotationId] = useState<string | null>(null)
+  const [focusRequestNonce, setFocusRequestNonce] = useState(0)
   const [displayMode, setDisplayMode] = useState<DisplayMode>('mono')
   const [pointSize, setPointSize] = useState(0.04)
   const [monoColor, setMonoColor] = useState('#8ec5ff')
@@ -131,6 +132,11 @@ export function AppShell() {
     })
   }, [])
 
+  const handleSelectAnnotationFromSidebar = useCallback((annotationId: string) => {
+    setSelectedAnnotationId(annotationId)
+    setFocusRequestNonce((prev) => prev + 1)
+  }, [])
+
   useEffect(() => {
     if (selectedAnnotationId === null) {
       return
@@ -146,6 +152,17 @@ export function AppShell() {
     () => annotations.find((annotation) => annotation.id === selectedAnnotationId) ?? null,
     [annotations, selectedAnnotationId],
   )
+
+  const focusRequest = useMemo(() => {
+    if (selectedAnnotationId === null) {
+      return null
+    }
+
+    return {
+      annotationId: selectedAnnotationId,
+      nonce: focusRequestNonce,
+    }
+  }, [selectedAnnotationId, focusRequestNonce])
 
   return (
     <div className='app-shell'>
@@ -176,6 +193,7 @@ export function AppShell() {
           pointSize={pointSize}
           monoColor={monoColor}
           selectedAnnotationId={selectedAnnotationId}
+          focusRequest={focusRequest}
           onAnnotationSelect={setSelectedAnnotationId}
           onResetViewReady={handleResetViewReady}
         />
@@ -184,7 +202,10 @@ export function AppShell() {
           annotationCount={annotations.length}
           annotationsVisible={annotationsVisible}
           annotationError={annotationError}
+          annotations={annotations}
           selectedAnnotation={selectedAnnotation}
+          selectedAnnotationId={selectedAnnotationId}
+          onSelectAnnotation={handleSelectAnnotationFromSidebar}
           pointCount={pointCloudData?.pointCount ?? 0}
           sourcePointCount={pointCloudData?.sourcePointCount ?? 0}
           sampled={pointCloudData?.sampled ?? false}

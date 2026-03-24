@@ -6,6 +6,11 @@ import type { PointCloudData } from '../../../types/pointCloud'
 import { createPointCloudObject } from '../lib/createPointCloudObject'
 import type { DisplayMode } from '../lib/displayMode'
 
+type AnnotationFocusRequest = {
+  annotationId: string
+  nonce: number
+}
+
 type ThreeViewerProps = {
   pointCloudData: PointCloudData | null
   annotations: Annotation[]
@@ -14,6 +19,7 @@ type ThreeViewerProps = {
   pointSize: number
   monoColor: string
   selectedAnnotationId: string | null
+  focusRequest: AnnotationFocusRequest | null
   onAnnotationSelect: (annotationId: string | null) => void
   onResetViewReady: (resetView: (() => void) | null) => void
 }
@@ -62,6 +68,7 @@ export function ThreeViewer({
   pointSize,
   monoColor,
   selectedAnnotationId,
+  focusRequest,
   onAnnotationSelect,
   onResetViewReady,
 }: ThreeViewerProps) {
@@ -379,6 +386,34 @@ export function ThreeViewer({
       applyAnnotationMarkerStyle(marker, annotationId === selectedAnnotationId)
     }
   }, [selectedAnnotationId])
+
+  useEffect(() => {
+    if (focusRequest === null) {
+      return
+    }
+
+    const camera = cameraRef.current
+    const controls = controlsRef.current
+    if (camera === null || controls === null) {
+      return
+    }
+
+    const annotation = annotations.find((item) => item.id === focusRequest.annotationId)
+    if (annotation === undefined) {
+      return
+    }
+
+    const nextTarget = new THREE.Vector3(annotation.position.x, annotation.position.y, annotation.position.z)
+    const offset = camera.position.clone().sub(controls.target)
+
+    if (offset.lengthSq() < 1e-6) {
+      offset.set(2, 2, 2)
+    }
+
+    controls.target.copy(nextTarget)
+    camera.position.copy(nextTarget.clone().add(offset))
+    controls.update()
+  }, [annotations, focusRequest])
 
   return (
     <section className='viewer-panel' aria-label='Point cloud viewer'>

@@ -42,6 +42,7 @@ Open `http://localhost:5173`.
 - Annotation visibility can be toggled with Annotations ON/OFF.
 - Annotation markers can be clicked in the viewer to select details in the sidebar.
 - Selected markers are highlighted and selection state is exposed for e2e checks.
+- Sidebar annotation list supports click-to-focus camera movement to the selected annotation.
 - YAML parse or validation errors are shown in the sidebar and do not crash the app.
 
 ## Display and Data Features
