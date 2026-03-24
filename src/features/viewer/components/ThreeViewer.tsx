@@ -1,15 +1,43 @@
 import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
+import type { PointCloudData } from '../../../types/pointCloud'
+import { createPointCloudObject } from '../lib/createPointCloudObject'
 
 type ThreeViewerProps = {
+  pointCloudData: PointCloudData | null
   onResetViewReady: (resetView: (() => void) | null) => void
 }
 
 const DEFAULT_CAMERA_POSITION = new THREE.Vector3(4, 4, 4)
 
-export function ThreeViewer({ onResetViewReady }: ThreeViewerProps) {
+function fitCameraToData(camera: THREE.PerspectiveCamera, controls: OrbitControls, data: PointCloudData) {
+  const bounds = data.bounds
+  if (!bounds) {
+    return
+  }
+
+  const min = new THREE.Vector3(...bounds.min)
+  const max = new THREE.Vector3(...bounds.max)
+  const center = new THREE.Vector3().addVectors(min, max).multiplyScalar(0.5)
+  const size = new THREE.Vector3().subVectors(max, min)
+  const radius = Math.max(size.length() * 0.5, 1)
+
+  camera.position.copy(center.clone().add(new THREE.Vector3(1, 1, 1).normalize().multiplyScalar(radius * 2.2)))
+  controls.target.copy(center)
+  camera.near = Math.max(radius / 100, 0.01)
+  camera.far = Math.max(radius * 20, 100)
+  camera.updateProjectionMatrix()
+  controls.update()
+}
+
+export function ThreeViewer({ pointCloudData, onResetViewReady }: ThreeViewerProps) {
   const mountRef = useRef<HTMLDivElement | null>(null)
+  const sceneRef = useRef<THREE.Scene | null>(null)
+  const cameraRef = useRef<THREE.PerspectiveCamera | null>(null)
+  const rendererRef = useRef<THREE.WebGLRenderer | null>(null)
+  const controlsRef = useRef<OrbitControls | null>(null)
+  const pointsRef = useRef<THREE.Points | null>(null)
 
   useEffect(() => {
     const mountNode = mountRef.current
@@ -46,7 +74,6 @@ export function ThreeViewer({ onResetViewReady }: ThreeViewerProps) {
       controls.target.set(0, 0, 0)
       controls.update()
     }
-
     onResetViewReady(resetView)
 
     const resize = () => {
@@ -66,22 +93,66 @@ export function ThreeViewer({ onResetViewReady }: ThreeViewerProps) {
       renderer.render(scene, camera)
     })
 
+    sceneRef.current = scene
+    cameraRef.current = camera
+    rendererRef.current = renderer
+    controlsRef.current = controls
+
     return () => {
       onResetViewReady(null)
       resizeObserver.disconnect()
       renderer.setAnimationLoop(null)
       controls.dispose()
       renderer.dispose()
+
+      if (pointsRef.current) {
+        scene.remove(pointsRef.current)
+        pointsRef.current.geometry.dispose()
+        ;(pointsRef.current.material as THREE.Material).dispose()
+        pointsRef.current = null
+      }
+
       if (renderer.domElement.parentNode === mountNode) {
         mountNode.removeChild(renderer.domElement)
       }
+
       scene.clear()
+      sceneRef.current = null
+      cameraRef.current = null
+      rendererRef.current = null
+      controlsRef.current = null
     }
   }, [onResetViewReady])
 
+  useEffect(() => {
+    const scene = sceneRef.current
+    const camera = cameraRef.current
+    const controls = controlsRef.current
+
+    if (!scene || !camera || !controls) {
+      return
+    }
+
+    if (pointsRef.current) {
+      scene.remove(pointsRef.current)
+      pointsRef.current.geometry.dispose()
+      ;(pointsRef.current.material as THREE.Material).dispose()
+      pointsRef.current = null
+    }
+
+    if (!pointCloudData) {
+      return
+    }
+
+    const points = createPointCloudObject(pointCloudData)
+    scene.add(points)
+    pointsRef.current = points
+    fitCameraToData(camera, controls, pointCloudData)
+  }, [pointCloudData])
+
   return (
     <section className="viewer-panel" aria-label="Point cloud viewer">
-      <div ref={mountRef} className="viewer-canvas-container" />
+      <div ref={mountRef} className="viewer-canvas-container" data-point-count={pointCloudData?.pointCount ?? 0} />
     </section>
   )
 }

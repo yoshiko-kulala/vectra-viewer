@@ -116,6 +116,10 @@ body {
   color: #a8bedf;
 }
 
+.error-text {
+  color: #ffb6ad;
+}
+
 @media (max-width: 900px) {
   .toolbar {
     align-items: flex-start;

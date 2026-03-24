@@ -4,10 +4,11 @@ Lightweight point cloud viewer for the web.
 
 ## Current Status
 
-- Milestone 1 completed.
-- Vite + React + TypeScript project scaffold.
-- three.js base viewer is running with OrbitControls.
-- Reset View button is implemented.
+- Milestone 2 completed.
+- Vite + React + TypeScript scaffold.
+- three.js base viewer with OrbitControls and Reset View.
+- PCD loading pipeline implemented (sample PCD load button).
+- Internal common point-cloud format introduced.
 - Test foundation enabled (Vitest + Playwright).
 
 ## Requirements
@@ -34,12 +35,24 @@ Open `http://localhost:5173`.
 - `npm run test:e2e`: run e2e tests (Playwright)
 - `npm run format`: run Prettier check
 
+## Milestone 2 Features
+
+- `Load Sample PCD` button loads bundled sample PCD text.
+- Point cloud is converted into internal format:
+  - positions
+  - optional colors
+  - optional intensity
+  - bounds
+  - attribute flags
+- Loaded point count and attribute availability are shown in sidebar.
+- Initial camera is auto-fitted to loaded point cloud bounds.
+
 ## Test Data Policy
 
 - Test data is **not tracked by Git**.
-- Place local test files under `test_data/` or `public/sample-data/` as needed.
+- Local test files can be placed under `test_data/` or `public/sample-data/` when needed.
 
 ## Notes
 
-- Point cloud loading is not implemented yet (planned from Milestone 2 onward).
-- Current scene renders an empty viewer with grid/axes for baseline operation checks.
+- LAS loading is not implemented yet (planned in Milestone 3).
+- Display mode switching (RGB/intensity/mono) is planned in Milestone 4.
