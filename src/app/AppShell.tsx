@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Toolbar } from '../components/Toolbar'
 import { Sidebar } from '../components/Sidebar'
 import { parseAnnotationYaml } from '../features/annotations/annotationYaml'
@@ -32,8 +32,15 @@ export function AppShell() {
   const [displayMode, setDisplayMode] = useState<DisplayMode>('mono')
   const [pointSize, setPointSize] = useState(0.04)
   const [monoColor, setMonoColor] = useState('#8ec5ff')
+  const [sidebarWidth, setSidebarWidth] = useState(320)
+  const sidebarWidthRef = useRef(sidebarWidth)
 
   const modeAvailability = useMemo(() => getModeAvailability(pointCloudData), [pointCloudData])
+
+  useEffect(() => {
+    sidebarWidthRef.current = sidebarWidth
+  }, [sidebarWidth])
+
 
   const updatePointCloudData = useCallback((data: PointCloudData | null) => {
     setPointCloudData(data)
@@ -159,6 +166,29 @@ export function AppShell() {
     setFocusRequestNonce((prev) => prev + 1)
   }, [])
 
+  const handleSidebarResizeStart = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
+    event.preventDefault()
+    const startX = event.clientX
+    const startWidth = sidebarWidthRef.current
+
+    const minWidth = 260
+    const maxWidth = Math.max(360, Math.floor(window.innerWidth * 0.6))
+
+    const handlePointerMove = (moveEvent: PointerEvent) => {
+      const delta = startX - moveEvent.clientX
+      const nextWidth = Math.min(maxWidth, Math.max(minWidth, startWidth + delta))
+      setSidebarWidth(nextWidth)
+    }
+
+    const handlePointerUp = () => {
+      window.removeEventListener('pointermove', handlePointerMove)
+      window.removeEventListener('pointerup', handlePointerUp)
+    }
+
+    window.addEventListener('pointermove', handlePointerMove)
+    window.addEventListener('pointerup', handlePointerUp)
+  }, [])
+
   useEffect(() => {
     if (selectedAnnotationId === null) {
       return
@@ -207,7 +237,10 @@ export function AppShell() {
         loading={loading}
         loadingLabel={loadingLabel}
       />
-      <main className='content-layout'>
+      <main
+        className='content-layout'
+        style={{ '--sidebar-width': sidebarWidth + 'px' } as React.CSSProperties}
+      >
         <ThreeViewer
           pointCloudData={pointCloudData}
           annotations={annotations}
@@ -219,6 +252,13 @@ export function AppShell() {
           focusRequest={focusRequest}
           onAnnotationSelect={setSelectedAnnotationId}
           onResetViewReady={handleResetViewReady}
+        />
+        <div
+          className='sidebar-resizer'
+          role='separator'
+          aria-label='Resize sidebar'
+          aria-orientation='vertical'
+          onPointerDown={handleSidebarResizeStart}
         />
         <Sidebar
           sourceLabel={sourceLabel}
