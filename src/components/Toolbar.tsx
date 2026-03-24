@@ -1,15 +1,20 @@
 type ToolbarProps = {
   onResetView: (() => void) | null
+  onLoadSamplePcd: () => void
+  loading: boolean
 }
 
-export function Toolbar({ onResetView }: ToolbarProps) {
+export function Toolbar({ onResetView, onLoadSamplePcd, loading }: ToolbarProps) {
   return (
     <header className="toolbar">
       <div className="toolbar-left">
         <h1>Vectra Viewer</h1>
-        <span className="status-tag">No point cloud loaded</span>
+        <span className="status-tag">{loading ? 'Loading sample PCD...' : 'PCD loader ready'}</span>
       </div>
       <div className="toolbar-right">
+        <button type="button" onClick={onLoadSamplePcd} disabled={loading}>
+          Load Sample PCD
+        </button>
         <button type="button" disabled>
           Display Mode
         </button>
