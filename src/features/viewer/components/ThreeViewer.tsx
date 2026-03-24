@@ -1,12 +1,15 @@
 import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
+import type { Annotation } from '../../../types/annotation'
 import type { PointCloudData } from '../../../types/pointCloud'
 import { createPointCloudObject } from '../lib/createPointCloudObject'
 import type { DisplayMode } from '../lib/displayMode'
 
 type ThreeViewerProps = {
   pointCloudData: PointCloudData | null
+  annotations: Annotation[]
+  annotationsVisible: boolean
   displayMode: DisplayMode
   pointSize: number
   monoColor: string
@@ -37,6 +40,8 @@ function fitCameraToData(camera: THREE.PerspectiveCamera, controls: OrbitControl
 
 export function ThreeViewer({
   pointCloudData,
+  annotations,
+  annotationsVisible,
   displayMode,
   pointSize,
   monoColor,
@@ -45,9 +50,9 @@ export function ThreeViewer({
   const mountRef = useRef<HTMLDivElement | null>(null)
   const sceneRef = useRef<THREE.Scene | null>(null)
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null)
-  const rendererRef = useRef<THREE.WebGLRenderer | null>(null)
   const controlsRef = useRef<OrbitControls | null>(null)
   const pointsRef = useRef<THREE.Points | null>(null)
+  const annotationGroupRef = useRef<THREE.Group | null>(null)
   const lastFittedDataRef = useRef<PointCloudData | null>(null)
   const pointSizeRef = useRef(pointSize)
 
@@ -107,7 +112,6 @@ export function ThreeViewer({
         return
       }
 
-      // Fallback: keep current depth but move pivot onto the center ray.
       const distanceToTarget = camera.position.distanceTo(controls.target)
       const fallbackTarget = camera.position
         .clone()
@@ -156,7 +160,6 @@ export function ThreeViewer({
 
     sceneRef.current = scene
     cameraRef.current = camera
-    rendererRef.current = renderer
     controlsRef.current = controls
 
     return () => {
@@ -175,6 +178,21 @@ export function ThreeViewer({
         pointsRef.current = null
       }
 
+      if (annotationGroupRef.current) {
+        scene.remove(annotationGroupRef.current)
+        annotationGroupRef.current.traverse((obj) => {
+          if (obj instanceof THREE.Mesh) {
+            obj.geometry.dispose()
+            if (Array.isArray(obj.material)) {
+              obj.material.forEach((m) => m.dispose())
+            } else {
+              obj.material.dispose()
+            }
+          }
+        })
+        annotationGroupRef.current = null
+      }
+
       if (renderer.domElement.parentNode === mountNode) {
         mountNode.removeChild(renderer.domElement)
       }
@@ -182,7 +200,6 @@ export function ThreeViewer({
       scene.clear()
       sceneRef.current = null
       cameraRef.current = null
-      rendererRef.current = null
       controlsRef.current = null
       lastFittedDataRef.current = null
     }
@@ -223,9 +240,59 @@ export function ThreeViewer({
     }
   }, [pointCloudData, displayMode, pointSize, monoColor])
 
+  useEffect(() => {
+    const scene = sceneRef.current
+    if (!scene) {
+      return
+    }
+
+    if (annotationGroupRef.current) {
+      scene.remove(annotationGroupRef.current)
+      annotationGroupRef.current.traverse((obj) => {
+        if (obj instanceof THREE.Mesh) {
+          obj.geometry.dispose()
+          if (Array.isArray(obj.material)) {
+            obj.material.forEach((m) => m.dispose())
+          } else {
+            obj.material.dispose()
+          }
+        }
+      })
+      annotationGroupRef.current = null
+    }
+
+    if (!annotationsVisible || annotations.length === 0) {
+      return
+    }
+
+    const group = new THREE.Group()
+    const geometry = new THREE.SphereGeometry(0.08, 12, 12)
+
+    for (const annotation of annotations) {
+      const material = new THREE.MeshStandardMaterial({
+        color: '#ff5f5f',
+        emissive: '#8f1f1f',
+      })
+
+      const marker = new THREE.Mesh(geometry.clone(), material)
+      marker.position.set(annotation.position.x, annotation.position.y, annotation.position.z)
+      marker.name = `annotation-marker:${annotation.id}`
+      group.add(marker)
+    }
+
+    group.name = 'annotation-markers'
+    scene.add(group)
+    annotationGroupRef.current = group
+  }, [annotations, annotationsVisible])
+
   return (
     <section className="viewer-panel" aria-label="Point cloud viewer">
-      <div ref={mountRef} className="viewer-canvas-container" data-point-count={pointCloudData?.pointCount ?? 0} />
+      <div
+        ref={mountRef}
+        className="viewer-canvas-container"
+        data-point-count={pointCloudData?.pointCount ?? 0}
+        data-annotation-count={annotationsVisible ? annotations.length : 0}
+      />
     </section>
   )
 }
