@@ -4,10 +4,10 @@ Lightweight point cloud viewer for the web.
 
 ## Current Status
 
-- Milestone 3 completed.
+- Milestone 4 completed.
 - three.js base viewer with OrbitControls and Reset View.
-- PCD loading pipeline implemented.
-- LAS loading pipeline implemented.
+- PCD/LAS loading pipelines implemented.
+- Display modes implemented: mono / RGB / intensity.
 - Internal common point-cloud format used by both PCD and LAS paths.
 
 ## Requirements
@@ -34,15 +34,15 @@ Open `http://localhost:5173`.
 - `npm run test:e2e`: run e2e tests (Playwright)
 - `npm run format`: run Prettier check
 
-## Milestone 3 Features
+## Milestone 4 Features
 
-- `Load Sample PCD`: loads embedded sample PCD and renders it.
-- `Load Sample LAS`: loads local LAS from `/sample-data/map0_converted.las` if present.
-- `Load LAS File`: loads user-selected `.las` file from local machine.
-- Sidebar shows source label, rendered/source point counts, sampling status, and RGB/intensity availability.
-- LAS parser supports common point formats:
-  - 0, 1, 2, 3, 6, 7, 8
-  - LAS 1.0 to 1.4 (LAZ excluded)
+- Display mode switcher:
+  - `mono`
+  - `rgb` (enabled only when RGB is available)
+  - `intensity` (enabled only when intensity is available)
+- Point size control (`0.01` to `0.20`).
+- Mono color picker for attribute-less clouds.
+- UI automatically falls back to `mono` if selected mode is unavailable for loaded data.
 
 ## Large LAS Handling
 
@@ -58,6 +58,5 @@ Open `http://localhost:5173`.
 
 ## Notes
 
-- Display mode switching (RGB/intensity/mono) is planned in Milestone 4.
 - LAZ (compressed LAS) is currently out of scope.
-- If sample LAS is missing, Vite may return `index.html`; the app now shows an explicit guidance error.
+- If sample LAS is missing, Vite may return `index.html`; the app shows an explicit guidance error.

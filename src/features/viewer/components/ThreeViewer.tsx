@@ -3,9 +3,13 @@ import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import type { PointCloudData } from '../../../types/pointCloud'
 import { createPointCloudObject } from '../lib/createPointCloudObject'
+import type { DisplayMode } from '../lib/displayMode'
 
 type ThreeViewerProps = {
   pointCloudData: PointCloudData | null
+  displayMode: DisplayMode
+  pointSize: number
+  monoColor: string
   onResetViewReady: (resetView: (() => void) | null) => void
 }
 
@@ -31,7 +35,13 @@ function fitCameraToData(camera: THREE.PerspectiveCamera, controls: OrbitControl
   controls.update()
 }
 
-export function ThreeViewer({ pointCloudData, onResetViewReady }: ThreeViewerProps) {
+export function ThreeViewer({
+  pointCloudData,
+  displayMode,
+  pointSize,
+  monoColor,
+  onResetViewReady,
+}: ThreeViewerProps) {
   const mountRef = useRef<HTMLDivElement | null>(null)
   const sceneRef = useRef<THREE.Scene | null>(null)
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null)
@@ -144,11 +154,15 @@ export function ThreeViewer({ pointCloudData, onResetViewReady }: ThreeViewerPro
       return
     }
 
-    const points = createPointCloudObject(pointCloudData)
+    const points = createPointCloudObject(pointCloudData, {
+      mode: displayMode,
+      pointSize,
+      monoColor,
+    })
     scene.add(points)
     pointsRef.current = points
     fitCameraToData(camera, controls, pointCloudData)
-  }, [pointCloudData])
+  }, [pointCloudData, displayMode, pointSize, monoColor])
 
   return (
     <section className="viewer-panel" aria-label="Point cloud viewer">

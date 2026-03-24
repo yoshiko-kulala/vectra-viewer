@@ -1,10 +1,18 @@
 import { useId } from 'react'
+import type { DisplayMode, ModeAvailability } from '../features/viewer/lib/displayMode'
 
 type ToolbarProps = {
   onResetView: (() => void) | null
   onLoadSamplePcd: () => void
   onLoadSampleLas: () => void
   onLoadLasFile: (file: File) => void
+  onDisplayModeChange: (mode: DisplayMode) => void
+  onPointSizeChange: (size: number) => void
+  onMonoColorChange: (color: string) => void
+  displayMode: DisplayMode
+  modeAvailability: ModeAvailability
+  pointSize: number
+  monoColor: string
   loading: boolean
   loadingLabel: string
 }
@@ -14,6 +22,13 @@ export function Toolbar({
   onLoadSamplePcd,
   onLoadSampleLas,
   onLoadLasFile,
+  onDisplayModeChange,
+  onPointSizeChange,
+  onMonoColorChange,
+  displayMode,
+  modeAvailability,
+  pointSize,
+  monoColor,
   loading,
   loadingLabel,
 }: ToolbarProps) {
@@ -49,12 +64,52 @@ export function Toolbar({
             }
           }}
         />
-        <button type="button" disabled>
+
+        <label className="control-label" htmlFor="display-mode-select">
           Display Mode
-        </button>
-        <button type="button" disabled>
+        </label>
+        <select
+          id="display-mode-select"
+          className="control-select"
+          value={displayMode}
+          onChange={(event) => onDisplayModeChange(event.target.value as DisplayMode)}
+        >
+          <option value="mono" disabled={!modeAvailability.mono}>
+            Mono
+          </option>
+          <option value="rgb" disabled={!modeAvailability.rgb}>
+            RGB
+          </option>
+          <option value="intensity" disabled={!modeAvailability.intensity}>
+            Intensity
+          </option>
+        </select>
+
+        <label className="control-label" htmlFor="point-size-range">
           Point Size
-        </button>
+        </label>
+        <input
+          id="point-size-range"
+          className="control-range"
+          type="range"
+          min={0.01}
+          max={0.2}
+          step={0.01}
+          value={pointSize}
+          onChange={(event) => onPointSizeChange(Number(event.target.value))}
+        />
+
+        <label className="control-label" htmlFor="mono-color-input">
+          Mono Color
+        </label>
+        <input
+          id="mono-color-input"
+          className="control-color"
+          type="color"
+          value={monoColor}
+          onChange={(event) => onMonoColorChange(event.target.value)}
+        />
+
         <button type="button" onClick={() => onResetView?.()} disabled={!onResetView}>
           Reset View
         </button>

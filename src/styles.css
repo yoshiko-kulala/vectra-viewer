@@ -150,3 +150,35 @@ body {
     border-top: 1px solid #233147;
   }
 }
+
+.control-label {
+  align-self: center;
+  font-size: 0.78rem;
+  color: #a8c4ea;
+  margin-left: 2px;
+}
+
+.control-select,
+.control-range,
+.control-color {
+  border: 1px solid #304a71;
+  background: #16253a;
+  color: #dce9ff;
+  border-radius: 8px;
+  padding: 5px 8px;
+}
+
+.control-select {
+  min-width: 98px;
+}
+
+.control-range {
+  width: 96px;
+  padding: 0;
+}
+
+.control-color {
+  width: 34px;
+  height: 30px;
+  padding: 2px;
+}
