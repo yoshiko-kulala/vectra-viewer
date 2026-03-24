@@ -34,39 +34,77 @@ function createIntensityColors(intensity: Float32Array): Uint8Array {
   return colors
 }
 
+function buildPointMaterial(data: PointCloudData, options: CreatePointCloudOptions): THREE.PointsMaterial {
+  const usesVertexColor =
+    (options.mode === 'rgb' && data.colors && data.attributes.hasRGB) ||
+    (options.mode === 'intensity' && data.intensity && data.attributes.hasIntensity)
+
+  if (usesVertexColor) {
+    return new THREE.PointsMaterial({
+      size: options.pointSize,
+      vertexColors: true,
+      sizeAttenuation: true,
+    })
+  }
+
+  return new THREE.PointsMaterial({
+    size: options.pointSize,
+    color: options.monoColor,
+    sizeAttenuation: true,
+  })
+}
+
+function applyColorAttribute(
+  geometry: THREE.BufferGeometry,
+  data: PointCloudData,
+  options: CreatePointCloudOptions,
+): void {
+  if (options.mode === 'rgb' && data.colors && data.attributes.hasRGB) {
+    geometry.setAttribute('color', new THREE.Uint8BufferAttribute(data.colors, 3, true))
+    return
+  }
+
+  if (options.mode === 'intensity' && data.intensity && data.attributes.hasIntensity) {
+    const intensityColors = createIntensityColors(data.intensity)
+    geometry.setAttribute('color', new THREE.Uint8BufferAttribute(intensityColors, 3, true))
+    return
+  }
+
+  geometry.deleteAttribute('color')
+}
+
 export function createPointCloudObject(
   data: PointCloudData,
   options: CreatePointCloudOptions,
 ): THREE.Points {
   const geometry = new THREE.BufferGeometry()
   geometry.setAttribute('position', new THREE.BufferAttribute(data.positions, 3))
+  applyColorAttribute(geometry, data, options)
 
-  let material: THREE.PointsMaterial
-
-  if (options.mode === 'rgb' && data.colors && data.attributes.hasRGB) {
-    geometry.setAttribute('color', new THREE.Uint8BufferAttribute(data.colors, 3, true))
-    material = new THREE.PointsMaterial({
-      size: options.pointSize,
-      vertexColors: true,
-      sizeAttenuation: true,
-    })
-  } else if (options.mode === 'intensity' && data.intensity && data.attributes.hasIntensity) {
-    const intensityColors = createIntensityColors(data.intensity)
-    geometry.setAttribute('color', new THREE.Uint8BufferAttribute(intensityColors, 3, true))
-    material = new THREE.PointsMaterial({
-      size: options.pointSize,
-      vertexColors: true,
-      sizeAttenuation: true,
-    })
-  } else {
-    material = new THREE.PointsMaterial({
-      size: options.pointSize,
-      color: options.monoColor,
-      sizeAttenuation: true,
-    })
-  }
-
+  const material = buildPointMaterial(data, options)
   const points = new THREE.Points(geometry, material)
   points.name = 'loaded-point-cloud'
   return points
+}
+
+export function updatePointCloudObjectStyle(
+  points: THREE.Points,
+  data: PointCloudData,
+  options: CreatePointCloudOptions,
+): void {
+  const geometry = points.geometry
+  if (geometry instanceof THREE.BufferGeometry === false) {
+    return
+  }
+
+  applyColorAttribute(geometry, data, options)
+
+  const previousMaterial = points.material
+  if (Array.isArray(previousMaterial)) {
+    previousMaterial.forEach((material) => material.dispose())
+  } else {
+    previousMaterial.dispose()
+  }
+
+  points.material = buildPointMaterial(data, options)
 }
