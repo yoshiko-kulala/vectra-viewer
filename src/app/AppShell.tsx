@@ -1,6 +1,8 @@
 import { useCallback, useMemo, useState } from 'react'
 import { Toolbar } from '../components/Toolbar'
 import { Sidebar } from '../components/Sidebar'
+import { parseAnnotationYaml } from '../features/annotations/annotationYaml'
+import { SAMPLE_ANNOTATIONS_YAML } from '../features/annotations/sampleAnnotationsYaml'
 import { loadLasFromArrayBuffer, loadLasFromUrl } from '../features/loaders/lasLoader'
 import { loadPcdFromArrayBuffer } from '../features/loaders/pcdLoader'
 import { SAMPLE_PCD_ASCII } from '../features/loaders/samplePcd'
@@ -10,6 +12,7 @@ import {
   resolveDisplayMode,
   type DisplayMode,
 } from '../features/viewer/lib/displayMode'
+import type { Annotation } from '../types/annotation'
 import type { PointCloudData } from '../types/pointCloud'
 
 const LOCAL_SAMPLE_LAS_URL = '/sample-data/map0_converted.las'
@@ -21,19 +24,19 @@ export function AppShell() {
   const [loading, setLoading] = useState(false)
   const [loadingLabel, setLoadingLabel] = useState('Loading...')
   const [loadError, setLoadError] = useState<string | null>(null)
+  const [annotationError, setAnnotationError] = useState<string | null>(null)
+  const [annotations, setAnnotations] = useState<Annotation[]>([])
+  const [annotationsVisible, setAnnotationsVisible] = useState(true)
   const [displayMode, setDisplayMode] = useState<DisplayMode>('mono')
   const [pointSize, setPointSize] = useState(0.04)
   const [monoColor, setMonoColor] = useState('#8ec5ff')
 
   const modeAvailability = useMemo(() => getModeAvailability(pointCloudData), [pointCloudData])
 
-  const updatePointCloudData = useCallback(
-    (data: PointCloudData | null) => {
-      setPointCloudData(data)
-      setDisplayMode((current) => resolveDisplayMode(data, current))
-    },
-    [setPointCloudData],
-  )
+  const updatePointCloudData = useCallback((data: PointCloudData | null) => {
+    setPointCloudData(data)
+    setDisplayMode((current) => resolveDisplayMode(data, current))
+  }, [])
 
   const handleResetViewReady = useCallback((nextResetView: (() => void) | null) => {
     if (nextResetView === null) {
@@ -103,6 +106,23 @@ export function AppShell() {
     [updatePointCloudData],
   )
 
+  const handleLoadSampleAnnotations = useCallback(() => {
+    try {
+      const parsed = parseAnnotationYaml(SAMPLE_ANNOTATIONS_YAML)
+      setAnnotations(parsed)
+      setAnnotationError(null)
+      setAnnotationsVisible(true)
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Failed to load sample annotation YAML.'
+      setAnnotationError(message)
+      setAnnotations([])
+    }
+  }, [])
+
+  const handleToggleAnnotations = useCallback(() => {
+    setAnnotationsVisible((prev) => !prev)
+  }, [])
+
   return (
     <div className="app-shell">
       <Toolbar
@@ -110,6 +130,9 @@ export function AppShell() {
         onLoadSamplePcd={handleLoadSamplePcd}
         onLoadSampleLas={handleLoadSampleLas}
         onLoadLasFile={handleLoadLasFile}
+        onLoadSampleAnnotations={handleLoadSampleAnnotations}
+        onToggleAnnotations={handleToggleAnnotations}
+        annotationsVisible={annotationsVisible}
         onDisplayModeChange={setDisplayMode}
         onPointSizeChange={setPointSize}
         onMonoColorChange={setMonoColor}
@@ -123,6 +146,8 @@ export function AppShell() {
       <main className="content-layout">
         <ThreeViewer
           pointCloudData={pointCloudData}
+          annotations={annotations}
+          annotationsVisible={annotationsVisible}
           displayMode={displayMode}
           pointSize={pointSize}
           monoColor={monoColor}
@@ -130,6 +155,9 @@ export function AppShell() {
         />
         <Sidebar
           sourceLabel={sourceLabel}
+          annotationCount={annotations.length}
+          annotationsVisible={annotationsVisible}
+          annotationError={annotationError}
           pointCount={pointCloudData?.pointCount ?? 0}
           sourcePointCount={pointCloudData?.sourcePointCount ?? 0}
           sampled={pointCloudData?.sampled ?? false}

@@ -6,6 +6,9 @@ type ToolbarProps = {
   onLoadSamplePcd: () => void
   onLoadSampleLas: () => void
   onLoadLasFile: (file: File) => void
+  onLoadSampleAnnotations: () => void
+  onToggleAnnotations: () => void
+  annotationsVisible: boolean
   onDisplayModeChange: (mode: DisplayMode) => void
   onPointSizeChange: (size: number) => void
   onMonoColorChange: (color: string) => void
@@ -22,6 +25,9 @@ export function Toolbar({
   onLoadSamplePcd,
   onLoadSampleLas,
   onLoadLasFile,
+  onLoadSampleAnnotations,
+  onToggleAnnotations,
+  annotationsVisible,
   onDisplayModeChange,
   onPointSizeChange,
   onMonoColorChange,
@@ -64,6 +70,13 @@ export function Toolbar({
             }
           }}
         />
+
+        <button type="button" onClick={onLoadSampleAnnotations} disabled={loading}>
+          Load Sample YAML
+        </button>
+        <button type="button" onClick={onToggleAnnotations}>
+          Annotations {annotationsVisible ? 'ON' : 'OFF'}
+        </button>
 
         <label className="control-label" htmlFor="display-mode-select">
           Display Mode
