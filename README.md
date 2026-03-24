@@ -44,6 +44,7 @@ Open `http://localhost:5173`.
 - Annotation markers can be clicked in the viewer to select details in the sidebar.
 - Selected markers are highlighted and selection state is exposed for e2e checks.
 - Sidebar annotation list supports click-to-focus camera movement to the selected annotation.
+- Sidebar width can be resized by dragging the divider between viewer and sidebar.
 - Selected annotation attachments are rendered in sidebar: PDF/text preview (iframe).
 - Attachment load failures are shown as non-fatal error messages.
 - YAML parse or validation errors are shown in the sidebar and do not crash the app.
