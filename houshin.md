@@ -877,3 +877,46 @@ Codex は以下を守ること。
 * annotation 添付の PDF / text プレビュー表示（sidebar 内）
 * 添付パス解決ロジック追加（相対パスを `/sample-data/` 基準で解決）
 
+
+---
+
+## 22. 将来拡張候補（追加ロードマップ案）
+
+### 22.1 Milestone 10: annotation 新規打点（作成）
+
+#### 目的
+
+viewer 上で annotation を新規作成できるようにする。
+
+#### 実装内容
+
+* 「打点モード ON/OFF」UI 追加
+* 点群または任意平面へのクリック座標取得
+* 一時 annotation（id/title/description/attachment 空）を内部状態へ追加
+* 追加後に marker と sidebar リストへ即反映
+
+#### 達成条件
+
+* クリック操作で annotation を新規追加できる
+* 追加点が marker と sidebar に表示される
+* 打点モード OFF 時は誤追加されない
+* 失敗時もアプリ全体がクラッシュしない
+
+### 22.2 Milestone 11: annotation 編集・保存
+
+#### 目的
+
+作成した annotation を編集し、YAML として保存できるようにする。
+
+#### 実装内容
+
+* sidebar で title/description/attachment 編集
+* annotation 削除
+* YAML エクスポート（download）
+* YAML 再読込時の round-trip 整合確認
+
+#### 達成条件
+
+* 追加・編集・削除内容を YAML で保存できる
+* 保存した YAML を再読込して同等状態を復元できる
+
