@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Toolbar } from '../components/Toolbar'
 import { Sidebar } from '../components/Sidebar'
 import { parseAnnotationYaml } from '../features/annotations/annotationYaml'
@@ -27,6 +27,7 @@ export function AppShell() {
   const [annotationError, setAnnotationError] = useState<string | null>(null)
   const [annotations, setAnnotations] = useState<Annotation[]>([])
   const [annotationsVisible, setAnnotationsVisible] = useState(true)
+  const [selectedAnnotationId, setSelectedAnnotationId] = useState<string | null>(null)
   const [displayMode, setDisplayMode] = useState<DisplayMode>('mono')
   const [pointSize, setPointSize] = useState(0.04)
   const [monoColor, setMonoColor] = useState('#8ec5ff')
@@ -73,7 +74,7 @@ export function AppShell() {
       setLoadError(null)
       const loaded = await loadLasFromUrl(LOCAL_SAMPLE_LAS_URL)
       updatePointCloudData(loaded)
-      setSourceLabel(`sample.las (${LOCAL_SAMPLE_LAS_URL})`)
+      setSourceLabel('sample.las (' + LOCAL_SAMPLE_LAS_URL + ')')
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Failed to load sample LAS.'
       setLoadError(message)
@@ -88,7 +89,7 @@ export function AppShell() {
     async (file: File) => {
       try {
         setLoading(true)
-        setLoadingLabel(`Loading LAS file: ${file.name}`)
+        setLoadingLabel('Loading LAS file: ' + file.name)
         setLoadError(null)
         const buffer = await file.arrayBuffer()
         const loaded = await loadLasFromArrayBuffer(buffer)
@@ -112,19 +113,42 @@ export function AppShell() {
       setAnnotations(parsed)
       setAnnotationError(null)
       setAnnotationsVisible(true)
+      setSelectedAnnotationId(null)
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Failed to load sample annotation YAML.'
       setAnnotationError(message)
       setAnnotations([])
+      setSelectedAnnotationId(null)
     }
   }, [])
 
   const handleToggleAnnotations = useCallback(() => {
-    setAnnotationsVisible((prev) => !prev)
+    setAnnotationsVisible((prev) => {
+      if (prev) {
+        setSelectedAnnotationId(null)
+      }
+      return prev === false
+    })
   }, [])
 
+  useEffect(() => {
+    if (selectedAnnotationId === null) {
+      return
+    }
+
+    const stillExists = annotations.some((annotation) => annotation.id === selectedAnnotationId)
+    if (stillExists === false) {
+      setSelectedAnnotationId(null)
+    }
+  }, [annotations, selectedAnnotationId])
+
+  const selectedAnnotation = useMemo(
+    () => annotations.find((annotation) => annotation.id === selectedAnnotationId) ?? null,
+    [annotations, selectedAnnotationId],
+  )
+
   return (
-    <div className="app-shell">
+    <div className='app-shell'>
       <Toolbar
         onResetView={resetView}
         onLoadSamplePcd={handleLoadSamplePcd}
@@ -143,7 +167,7 @@ export function AppShell() {
         loading={loading}
         loadingLabel={loadingLabel}
       />
-      <main className="content-layout">
+      <main className='content-layout'>
         <ThreeViewer
           pointCloudData={pointCloudData}
           annotations={annotations}
@@ -151,6 +175,8 @@ export function AppShell() {
           displayMode={displayMode}
           pointSize={pointSize}
           monoColor={monoColor}
+          selectedAnnotationId={selectedAnnotationId}
+          onAnnotationSelect={setSelectedAnnotationId}
           onResetViewReady={handleResetViewReady}
         />
         <Sidebar
@@ -158,6 +184,7 @@ export function AppShell() {
           annotationCount={annotations.length}
           annotationsVisible={annotationsVisible}
           annotationError={annotationError}
+          selectedAnnotation={selectedAnnotation}
           pointCount={pointCloudData?.pointCount ?? 0}
           sourcePointCount={pointCloudData?.sourcePointCount ?? 0}
           sampled={pointCloudData?.sampled ?? false}
