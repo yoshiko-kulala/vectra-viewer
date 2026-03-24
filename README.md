@@ -1,19 +1,18 @@
 # vectra-viewer
 
-Lightweight point cloud viewer for the web.
+Lightweight web point-cloud viewer built with React + three.js.
 
 ## Current Status
 
-- Milestone 8 completed.
-- three.js base viewer with OrbitControls and Reset View.
-- PCD/LAS loading pipelines implemented.
-- Display modes implemented: mono / RGB / intensity.
-- YAML annotation loading, marker rendering, marker selection, and sidebar detail display implemented.
+- Milestone 9 completed.
+- PCD/LAS loading, display mode switching, annotation YAML loading, annotation selection, and attachment preview are implemented.
+- Performance milestone (style update without geometry rebuild) is implemented.
 
 ## Requirements
 
 - Node.js 22+
 - npm 11+
+- Browser: Chrome / Edge (latest stable recommended)
 
 ## Quick Start
 
@@ -28,52 +27,109 @@ Open `http://localhost:5173`.
 
 - `npm run dev`: start development server
 - `npm run build`: production build
-- `npm run preview`: preview built app
+- `npm run preview`: preview production build
 - `npm run lint`: run ESLint
 - `npm run test`: run unit tests (Vitest)
 - `npm run test:e2e`: run e2e tests (Playwright)
 - `npm run format`: run Prettier check
 
-## Milestone 8 Features
+## Quality Gate
 
-- `Load Sample YAML` loads annotation data from a bundled YAML sample string.
-- Toolbar supports local file loading for both `.pcd` and `.las`.
-- Annotation YAML is parsed and validated (`id/title/description/position/attachment`).
-- Annotation markers are rendered as visible red spheres in 3D space.
-- Annotation visibility can be toggled with Annotations ON/OFF.
-- Annotation markers can be clicked in the viewer to select details in the sidebar.
-- Selected markers are highlighted and selection state is exposed for e2e checks.
-- Sidebar annotation list supports click-to-focus camera movement to the selected annotation.
-- Sidebar width can be resized by dragging the divider between viewer and sidebar.
-- Point cloud geometry is rebuilt only when source data changes; style updates (mode/size/mono color) update material and color attributes without geometry reconstruction.
-- Large LAS sampling remains enabled and sampling metadata is shown in sidebar.
-- Selected annotation attachments are rendered in sidebar: PDF/text preview (iframe).
-- Attachment load failures are shown as non-fatal error messages.
-- YAML parse or validation errors are shown in the sidebar and do not crash the app.
+Milestone acceptance uses the following checks:
 
-## Display and Data Features
+```bash
+npm run lint
+npm run test
+npm run build
+npm run test:e2e
+```
 
-- Display mode switcher:
+## Supported / Unsupported Formats
+
+Supported:
+- Point cloud: `.pcd`, `.las`
+- Annotation attachment: `text`, `pdf`
+
+Unsupported (current scope):
+- `.laz`
+- `.e57`
+- Multi-point-cloud simultaneous rendering
+- Annotation GUI create/edit/save flow
+
+## Sample Data Policy
+
+- Test/sample data is **not tracked in Git**.
+- Place local sample files manually under `public/sample-data/`.
+
+Recommended local structure:
+
+```text
+public/
+  sample-data/
+    map0_converted.las
+    docs/
+      guide_a.pdf
+      note_001.txt
+```
+
+Notes:
+- `Load Sample LAS` expects `public/sample-data/map0_converted.las`.
+- Annotation sample paths like `./docs/guide_a.pdf` are resolved under `/sample-data/`.
+
+## Main Features
+
+- Viewer controls: rotate / pan / zoom / reset view
+- Display mode:
   - `mono`
-  - `rgb` (enabled only when RGB is available)
-  - `intensity` (enabled only when intensity is available)
-- Point size control (`0.01` to `0.20`).
-- Mono color picker for attribute-less clouds.
-- UI automatically falls back to `mono` if selected mode is unavailable for loaded data.
+  - `rgb` (enabled only when RGB exists)
+  - `intensity` (enabled only when intensity exists)
+- Point size and mono color controls
+- LAS large-data sampling (render cap) with sampling metadata display
+- Annotation YAML load and validation
+- Annotation marker rendering / toggle / click selection
+- Sidebar annotation list with click-to-focus camera movement
+- Draggable sidebar width resizer
+- Sidebar attachment preview:
+  - PDF: iframe preview + open link
+  - Text: iframe preview + open link
+- Non-fatal UI error handling for load/parse/attachment failures
 
-## Large LAS Handling
+## Performance Notes
 
-- To avoid browser crashes on very large LAS files, initial render point count is automatically capped.
-- Default cap is `800,000` points.
-- If source point count exceeds the cap, points are uniformly sampled (`sampleStep` shown in sidebar).
+- Point-cloud geometry is rebuilt only when source point-cloud data changes.
+- Style updates (`mode`, `point size`, `mono color`) update material/color attributes without geometry reconstruction.
+- Large LAS data is sampled for initial stable rendering (`sourcePointCount`, `sampleStep` shown in sidebar).
 
-## Test Data Policy
+## OS Portability
 
-- Test data is **not tracked by Git**.
-- If you want to use `Load Sample LAS`, place a LAS file at:
-  - `public/sample-data/map0_converted.las` (local only, ignored by Git)
+- Development target: Ubuntu 20.04
+- Runtime target: Ubuntu 20.04 / Windows 11
+- Project scripts avoid OS-specific shell assumptions in normal usage (`npm` scripts only).
 
-## Notes
+## Known Limitations
 
-- LAZ (compressed LAS) is currently out of scope.
-- If sample LAS is missing, Vite may return `index.html`; the app shows an explicit guidance error.
+- No LAZ decompression support
+- No E57 support
+- No annotation authoring UI (new point creation/edit/save)
+- No advanced PDF navigation features
+- No LOD / tiled streaming yet
+- If sample LAS path is missing, Vite may return `index.html`; app shows guidance error
+
+## Manual Verification Checklist
+
+- App launches in Chrome/Edge
+- Viewer canvas appears and camera controls work
+- Sample/local PCD and LAS load successfully
+- Mode availability correctly enables/disables based on attributes
+- Annotation list selection updates sidebar details and camera focus
+- PDF/text attachment preview renders for selected annotations
+- Sidebar scroll and resize behavior works as expected
+
+## Future Extensions
+
+- Annotation GUI create/edit/save
+- Annotation point placement from viewer interaction
+- LAZ support
+- E57 conversion pipeline
+- LOD / tiled streaming
+- Camera state persistence and scene sharing
