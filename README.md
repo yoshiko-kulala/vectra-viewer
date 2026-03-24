@@ -40,10 +40,9 @@ Open `http://localhost:5173`.
 - `Load Sample LAS`: loads local LAS from `/sample-data/map0_converted.las` if present.
 - `Load LAS File`: loads user-selected `.las` file from local machine.
 - Sidebar shows source label, point count, and RGB/intensity availability.
-- LAS attributes are normalized into internal format:
-  - `POSITION` -> `positions`
-  - `COLOR_0` -> RGB colors
-  - `intensity` -> float intensity array
+- LAS parser supports common point formats:
+  - 0, 1, 2, 3, 6, 7, 8
+  - LAS 1.0 to 1.4 (LAZ excluded)
 
 ## Test Data Policy
 
@@ -54,4 +53,4 @@ Open `http://localhost:5173`.
 ## Notes
 
 - Display mode switching (RGB/intensity/mono) is planned in Milestone 4.
-- `@loaders.gl/las` adds bundle size and emits a build warning from laz-perf's CommonJS bridge; functionality is unaffected.
+- LAZ (compressed LAS) is currently out of scope.
