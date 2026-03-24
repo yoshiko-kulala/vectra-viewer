@@ -1,3 +1,4 @@
+import { resolveAttachmentPath } from '../features/annotations/attachmentPath'
 import type { DisplayMode } from '../features/viewer/lib/displayMode'
 import type { Annotation } from '../types/annotation'
 
@@ -38,6 +39,10 @@ export function Sidebar({
   displayMode,
   loadError,
 }: SidebarProps) {
+  const selectedAttachment = selectedAnnotation?.attachment
+  const resolvedAttachmentPath =
+    selectedAttachment === undefined ? null : resolveAttachmentPath(selectedAttachment.path)
+
   return (
     <aside className='sidebar' aria-label='Annotation sidebar'>
       <h2>Point Cloud Status</h2>
@@ -85,13 +90,60 @@ export function Sidebar({
             Position: {selectedAnnotation.position.x}, {selectedAnnotation.position.y},{' '}
             {selectedAnnotation.position.z}
           </p>
-          {selectedAnnotation.attachment ? (
+          {selectedAttachment ? (
             <p>
-              Attachment: {selectedAnnotation.attachment.type} ({selectedAnnotation.attachment.path})
+              Attachment: {selectedAttachment.type} ({selectedAttachment.path})
             </p>
           ) : (
             <p>Attachment: none</p>
           )}
+
+          <h2>Attachment Viewer</h2>
+          {selectedAttachment === undefined ? <p>No attachment for selected annotation.</p> : null}
+
+          {selectedAttachment?.type === 'pdf' ? (
+            resolvedAttachmentPath ? (
+              <div className='attachment-panel'>
+                <iframe
+                  className='attachment-pdf'
+                  title='PDF attachment preview'
+                  src={resolvedAttachmentPath}
+                />
+                <a
+                  className='attachment-link'
+                  href={resolvedAttachmentPath}
+                  target='_blank'
+                  rel='noreferrer noopener'
+                >
+                  Open PDF in new tab
+                </a>
+              </div>
+            ) : (
+              <p className='error-text'>Attachment path is empty.</p>
+            )
+          ) : null}
+
+          {selectedAttachment?.type === 'text' ? (
+            resolvedAttachmentPath ? (
+              <div className='attachment-panel'>
+                <iframe
+                  className='attachment-text-frame'
+                  title='Text attachment preview'
+                  src={resolvedAttachmentPath}
+                />
+                <a
+                  className='attachment-link'
+                  href={resolvedAttachmentPath}
+                  target='_blank'
+                  rel='noreferrer noopener'
+                >
+                  Open text in new tab
+                </a>
+              </div>
+            ) : (
+              <p className='error-text'>Attachment path is empty.</p>
+            )
+          ) : null}
         </>
       ) : (
         <p>No annotation selected.</p>

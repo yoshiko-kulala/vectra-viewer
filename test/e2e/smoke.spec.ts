@@ -19,6 +19,8 @@ test('annotation yaml loads, sidebar list selects, marker click works, and visib
     'data-selected-annotation-id',
     'signboard_001',
   )
+  await expect(page.getByRole('heading', { name: 'Attachment Viewer' })).toBeVisible()
+  await expect(page.locator('iframe.attachment-pdf')).toBeVisible()
 
   const canvas = page.locator('canvas.viewer-canvas')
   const box = await canvas.boundingBox()

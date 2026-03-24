@@ -4,7 +4,7 @@ Lightweight point cloud viewer for the web.
 
 ## Current Status
 
-- Milestone 6 completed.
+- Milestone 7 completed.
 - three.js base viewer with OrbitControls and Reset View.
 - PCD/LAS loading pipelines implemented.
 - Display modes implemented: mono / RGB / intensity.
@@ -34,7 +34,7 @@ Open `http://localhost:5173`.
 - `npm run test:e2e`: run e2e tests (Playwright)
 - `npm run format`: run Prettier check
 
-## Milestone 6 Features
+## Milestone 7 Features
 
 - `Load Sample YAML` loads annotation data from a bundled YAML sample string.
 - Toolbar supports local file loading for both `.pcd` and `.las`.
@@ -44,6 +44,8 @@ Open `http://localhost:5173`.
 - Annotation markers can be clicked in the viewer to select details in the sidebar.
 - Selected markers are highlighted and selection state is exposed for e2e checks.
 - Sidebar annotation list supports click-to-focus camera movement to the selected annotation.
+- Selected annotation attachments are rendered in sidebar: PDF/text preview (iframe).
+- Attachment load failures are shown as non-fatal error messages.
 - YAML parse or validation errors are shown in the sidebar and do not crash the app.
 
 ## Display and Data Features

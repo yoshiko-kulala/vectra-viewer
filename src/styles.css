@@ -220,3 +220,32 @@ body {
   font-size: 0.72rem;
   color: #9eb7dc;
 }
+
+
+.attachment-panel {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.attachment-pdf {
+  width: 100%;
+  min-height: 220px;
+  border: 1px solid #304a71;
+  border-radius: 8px;
+  background: #0f1724;
+}
+
+.attachment-text-frame {
+  width: 100%;
+  min-height: 180px;
+  border: 1px solid #304a71;
+  border-radius: 8px;
+  background: #0f1724;
+}
+
+.attachment-link {
+  color: #9fc1f0;
+  text-decoration: underline;
+  font-size: 0.82rem;
+}
