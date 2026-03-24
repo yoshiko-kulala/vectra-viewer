@@ -25,3 +25,7 @@ test-results
 *.njsproj
 *.sln
 *.sw?
+
+# Test data (local only)
+test_data/
+public/sample-data/

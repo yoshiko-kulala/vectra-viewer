@@ -1,4 +1,8 @@
-export function Toolbar() {
+type ToolbarProps = {
+  onResetView: (() => void) | null
+}
+
+export function Toolbar({ onResetView }: ToolbarProps) {
   return (
     <header className="toolbar">
       <div className="toolbar-left">
@@ -12,7 +16,7 @@ export function Toolbar() {
         <button type="button" disabled>
           Point Size
         </button>
-        <button type="button" disabled>
+        <button type="button" onClick={() => onResetView?.()} disabled={!onResetView}>
           Reset View
         </button>
       </div>
