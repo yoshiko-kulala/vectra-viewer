@@ -48,6 +48,7 @@ export function ThreeViewer({
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null)
   const controlsRef = useRef<OrbitControls | null>(null)
   const pointsRef = useRef<THREE.Points | null>(null)
+  const lastFittedDataRef = useRef<PointCloudData | null>(null)
 
   useEffect(() => {
     const mountNode = mountRef.current
@@ -131,6 +132,7 @@ export function ThreeViewer({
       cameraRef.current = null
       rendererRef.current = null
       controlsRef.current = null
+      lastFittedDataRef.current = null
     }
   }, [onResetViewReady])
 
@@ -151,6 +153,7 @@ export function ThreeViewer({
     }
 
     if (!pointCloudData) {
+      lastFittedDataRef.current = null
       return
     }
 
@@ -161,7 +164,11 @@ export function ThreeViewer({
     })
     scene.add(points)
     pointsRef.current = points
-    fitCameraToData(camera, controls, pointCloudData)
+
+    if (lastFittedDataRef.current !== pointCloudData) {
+      fitCameraToData(camera, controls, pointCloudData)
+      lastFittedDataRef.current = pointCloudData
+    }
   }, [pointCloudData, displayMode, pointSize, monoColor])
 
   return (
