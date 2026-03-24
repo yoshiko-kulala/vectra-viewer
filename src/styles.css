@@ -12,18 +12,20 @@
 body {
   margin: 0;
   min-width: 320px;
-  min-height: 100vh;
+  height: 100vh;
+  overflow: hidden;
   background: radial-gradient(circle at 20% 20%, #1b263b 0%, #0d1117 50%, #080a0d 100%);
 }
 
 #root {
-  min-height: 100vh;
+  height: 100vh;
 }
 
 .app-shell {
   display: grid;
   grid-template-rows: auto 1fr;
-  min-height: 100vh;
+  height: 100vh;
+  min-height: 0;
 }
 
 .toolbar {
@@ -89,15 +91,17 @@ body {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 10px var(--sidebar-width, 320px);
   min-height: 0;
+  height: 100%;
+  overflow: hidden;
 }
 
 .viewer-panel {
   padding: 16px;
+  min-height: 0;
 }
 
 .viewer-canvas-container {
   height: 100%;
-  min-height: 420px;
   border: 1px solid #395278;
   border-radius: 14px;
   overflow: hidden;
@@ -116,6 +120,8 @@ body {
   border-left: 1px solid #1a2638;
   border-right: 1px solid #1a2638;
   position: relative;
+  user-select: none;
+  touch-action: none;
 }
 
 .sidebar-resizer::after {
@@ -134,6 +140,8 @@ body {
   border-left: 1px solid #233147;
   background: rgba(7, 11, 18, 0.92);
   padding: 16px;
+  min-height: 0;
+  overflow-y: auto;
 }
 
 .sidebar h2 {
@@ -161,17 +169,35 @@ body {
     flex-wrap: wrap;
   }
 
+  body {
+    height: auto;
+    overflow: auto;
+  }
+
+  #root,
+  .app-shell {
+    height: auto;
+    min-height: 100vh;
+  }
+
   .content-layout {
     grid-template-columns: 1fr;
+    height: auto;
+    overflow: visible;
   }
 
   .sidebar-resizer {
     display: none;
   }
 
+  .viewer-canvas-container {
+    min-height: 320px;
+  }
+
   .sidebar {
     border-left: 0;
     border-top: 1px solid #233147;
+    overflow-y: visible;
   }
 }
 
