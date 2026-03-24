@@ -3,7 +3,10 @@ import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import type { Annotation } from '../../../types/annotation'
 import type { PointCloudData } from '../../../types/pointCloud'
-import { createPointCloudObject } from '../lib/createPointCloudObject'
+import {
+  createPointCloudObject,
+  updatePointCloudObjectStyle,
+} from '../lib/createPointCloudObject'
 import type { DisplayMode } from '../lib/displayMode'
 
 type AnnotationFocusRequest = {
@@ -82,6 +85,11 @@ export function ThreeViewer({
   const lastFittedDataRef = useRef<PointCloudData | null>(null)
   const pointSizeRef = useRef(pointSize)
   const annotationsVisibleRef = useRef(annotationsVisible)
+  const styleOptionsRef = useRef({
+    mode: displayMode,
+    pointSize,
+    monoColor,
+  })
 
   useEffect(() => {
     pointSizeRef.current = pointSize
@@ -90,6 +98,14 @@ export function ThreeViewer({
   useEffect(() => {
     annotationsVisibleRef.current = annotationsVisible
   }, [annotationsVisible])
+
+  useEffect(() => {
+    styleOptionsRef.current = {
+      mode: displayMode,
+      pointSize,
+      monoColor,
+    }
+  }, [displayMode, pointSize, monoColor])
 
   useEffect(() => {
     const mountNode = mountRef.current
@@ -315,11 +331,7 @@ export function ThreeViewer({
       return
     }
 
-    const points = createPointCloudObject(pointCloudData, {
-      mode: displayMode,
-      pointSize,
-      monoColor,
-    })
+    const points = createPointCloudObject(pointCloudData, styleOptionsRef.current)
     scene.add(points)
     pointsRef.current = points
 
@@ -327,6 +339,23 @@ export function ThreeViewer({
       fitCameraToData(camera, controls, pointCloudData)
       lastFittedDataRef.current = pointCloudData
     }
+  }, [pointCloudData])
+
+  useEffect(() => {
+    if (pointCloudData === null) {
+      return
+    }
+
+    const points = pointsRef.current
+    if (points === null) {
+      return
+    }
+
+    updatePointCloudObjectStyle(points, pointCloudData, {
+      mode: displayMode,
+      pointSize,
+      monoColor,
+    })
   }, [pointCloudData, displayMode, pointSize, monoColor])
 
   useEffect(() => {
