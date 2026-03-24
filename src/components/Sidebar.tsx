@@ -6,7 +6,10 @@ type SidebarProps = {
   annotationCount: number
   annotationsVisible: boolean
   annotationError: string | null
+  annotations: Annotation[]
   selectedAnnotation: Annotation | null
+  selectedAnnotationId: string | null
+  onSelectAnnotation: (annotationId: string) => void
   pointCount: number
   sourcePointCount: number
   sampled: boolean
@@ -22,7 +25,10 @@ export function Sidebar({
   annotationCount,
   annotationsVisible,
   annotationError,
+  annotations,
   selectedAnnotation,
+  selectedAnnotationId,
+  onSelectAnnotation,
   pointCount,
   sourcePointCount,
   sampled,
@@ -46,6 +52,28 @@ export function Sidebar({
       <p>Annotation visibility: {annotationsVisible ? 'ON' : 'OFF'}</p>
       {annotationError ? <p className='error-text'>{annotationError}</p> : null}
       {loadError ? <p className='error-text'>{loadError}</p> : null}
+
+      <h2>Annotation List</h2>
+      {annotations.length === 0 ? (
+        <p>No annotations loaded.</p>
+      ) : (
+        <div className='annotation-list'>
+          {annotations.map((annotation) => {
+            const selected = annotation.id === selectedAnnotationId
+            return (
+              <button
+                key={annotation.id}
+                type='button'
+                className={selected ? 'annotation-item is-selected' : 'annotation-item'}
+                onClick={() => onSelectAnnotation(annotation.id)}
+              >
+                <span className='annotation-item-title'>{annotation.title}</span>
+                <span className='annotation-item-id'>{annotation.id}</span>
+              </button>
+            )
+          })}
+        </div>
+      )}
 
       <h2>Selected Annotation</h2>
       {selectedAnnotation ? (
