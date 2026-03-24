@@ -49,6 +49,11 @@ export function ThreeViewer({
   const controlsRef = useRef<OrbitControls | null>(null)
   const pointsRef = useRef<THREE.Points | null>(null)
   const lastFittedDataRef = useRef<PointCloudData | null>(null)
+  const pointSizeRef = useRef(pointSize)
+
+  useEffect(() => {
+    pointSizeRef.current = pointSize
+  }, [pointSize])
 
   useEffect(() => {
     const mountNode = mountRef.current
@@ -79,6 +84,51 @@ export function ThreeViewer({
 
     const hemiLight = new THREE.HemisphereLight('#c8dcff', '#203042', 1.2)
     scene.add(hemiLight)
+
+    const raycaster = new THREE.Raycaster()
+    const centerNdc = new THREE.Vector2(0, 0)
+    let lastPointerButton: number | null = null
+
+    const recenterOrbitTargetFromScreenCenter = () => {
+      const points = pointsRef.current
+      if (!points) {
+        return
+      }
+
+      raycaster.params.Points = {
+        threshold: Math.max(0.05, pointSizeRef.current * 3),
+      }
+      raycaster.setFromCamera(centerNdc, camera)
+
+      const intersects = raycaster.intersectObject(points, false)
+      if (intersects.length > 0) {
+        controls.target.copy(intersects[0].point)
+        controls.update()
+        return
+      }
+
+      // Fallback: keep current depth but move pivot onto the center ray.
+      const distanceToTarget = camera.position.distanceTo(controls.target)
+      const fallbackTarget = camera.position
+        .clone()
+        .add(raycaster.ray.direction.clone().multiplyScalar(distanceToTarget))
+      controls.target.copy(fallbackTarget)
+      controls.update()
+    }
+
+    const handlePointerDown = (event: PointerEvent) => {
+      lastPointerButton = event.button
+    }
+
+    const handleControlStart = () => {
+      if (lastPointerButton === 0) {
+        recenterOrbitTargetFromScreenCenter()
+      }
+      lastPointerButton = null
+    }
+
+    renderer.domElement.addEventListener('pointerdown', handlePointerDown)
+    controls.addEventListener('start', handleControlStart)
 
     const resetView = () => {
       camera.position.copy(DEFAULT_CAMERA_POSITION)
@@ -113,6 +163,8 @@ export function ThreeViewer({
       onResetViewReady(null)
       resizeObserver.disconnect()
       renderer.setAnimationLoop(null)
+      controls.removeEventListener('start', handleControlStart)
+      renderer.domElement.removeEventListener('pointerdown', handlePointerDown)
       controls.dispose()
       renderer.dispose()
 
