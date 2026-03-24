@@ -5,6 +5,7 @@ type ToolbarProps = {
   onResetView: (() => void) | null
   onLoadSamplePcd: () => void
   onLoadSampleLas: () => void
+  onLoadPcdFile: (file: File) => void
   onLoadLasFile: (file: File) => void
   onLoadSampleAnnotations: () => void
   onToggleAnnotations: () => void
@@ -24,6 +25,7 @@ export function Toolbar({
   onResetView,
   onLoadSamplePcd,
   onLoadSampleLas,
+  onLoadPcdFile,
   onLoadLasFile,
   onLoadSampleAnnotations,
   onToggleAnnotations,
@@ -38,29 +40,49 @@ export function Toolbar({
   loading,
   loadingLabel,
 }: ToolbarProps) {
-  const fileInputId = useId()
+  const pcdFileInputId = useId()
+  const lasFileInputId = useId()
 
   return (
-    <header className="toolbar">
-      <div className="toolbar-left">
+    <header className='toolbar'>
+      <div className='toolbar-left'>
         <h1>Vectra Viewer</h1>
-        <span className="status-tag">{loading ? loadingLabel : 'PCD/LAS loader ready'}</span>
+        <span className='status-tag'>{loading ? loadingLabel : 'PCD/LAS loader ready'}</span>
       </div>
-      <div className="toolbar-right">
-        <button type="button" onClick={onLoadSamplePcd} disabled={loading}>
+      <div className='toolbar-right'>
+        <button type='button' onClick={onLoadSamplePcd} disabled={loading}>
           Load Sample PCD
         </button>
-        <button type="button" onClick={onLoadSampleLas} disabled={loading}>
+        <button type='button' onClick={onLoadSampleLas} disabled={loading}>
           Load Sample LAS
         </button>
-        <label htmlFor={fileInputId} className={`file-button ${loading ? 'is-disabled' : ''}`}>
+
+        <label htmlFor={pcdFileInputId} className={'file-button' + (loading ? ' is-disabled' : '')}>
+          Load PCD File
+        </label>
+        <input
+          id={pcdFileInputId}
+          className='file-input'
+          type='file'
+          accept='.pcd'
+          disabled={loading}
+          onChange={(event) => {
+            const file = event.target.files?.[0]
+            if (file) {
+              onLoadPcdFile(file)
+              event.target.value = ''
+            }
+          }}
+        />
+
+        <label htmlFor={lasFileInputId} className={'file-button' + (loading ? ' is-disabled' : '')}>
           Load LAS File
         </label>
         <input
-          id={fileInputId}
-          className="file-input"
-          type="file"
-          accept=".las"
+          id={lasFileInputId}
+          className='file-input'
+          type='file'
+          accept='.las'
           disabled={loading}
           onChange={(event) => {
             const file = event.target.files?.[0]
@@ -71,40 +93,40 @@ export function Toolbar({
           }}
         />
 
-        <button type="button" onClick={onLoadSampleAnnotations} disabled={loading}>
+        <button type='button' onClick={onLoadSampleAnnotations} disabled={loading}>
           Load Sample YAML
         </button>
-        <button type="button" onClick={onToggleAnnotations}>
+        <button type='button' onClick={onToggleAnnotations}>
           Annotations {annotationsVisible ? 'ON' : 'OFF'}
         </button>
 
-        <label className="control-label" htmlFor="display-mode-select">
+        <label className='control-label' htmlFor='display-mode-select'>
           Display Mode
         </label>
         <select
-          id="display-mode-select"
-          className="control-select"
+          id='display-mode-select'
+          className='control-select'
           value={displayMode}
           onChange={(event) => onDisplayModeChange(event.target.value as DisplayMode)}
         >
-          <option value="mono" disabled={!modeAvailability.mono}>
+          <option value='mono' disabled={modeAvailability.mono === false}>
             Mono
           </option>
-          <option value="rgb" disabled={!modeAvailability.rgb}>
+          <option value='rgb' disabled={modeAvailability.rgb === false}>
             RGB
           </option>
-          <option value="intensity" disabled={!modeAvailability.intensity}>
+          <option value='intensity' disabled={modeAvailability.intensity === false}>
             Intensity
           </option>
         </select>
 
-        <label className="control-label" htmlFor="point-size-range">
+        <label className='control-label' htmlFor='point-size-range'>
           Point Size
         </label>
         <input
-          id="point-size-range"
-          className="control-range"
-          type="range"
+          id='point-size-range'
+          className='control-range'
+          type='range'
           min={0.01}
           max={0.2}
           step={0.01}
@@ -112,18 +134,18 @@ export function Toolbar({
           onChange={(event) => onPointSizeChange(Number(event.target.value))}
         />
 
-        <label className="control-label" htmlFor="mono-color-input">
+        <label className='control-label' htmlFor='mono-color-input'>
           Mono Color
         </label>
         <input
-          id="mono-color-input"
-          className="control-color"
-          type="color"
+          id='mono-color-input'
+          className='control-color'
+          type='color'
           value={monoColor}
           onChange={(event) => onMonoColorChange(event.target.value)}
         />
 
-        <button type="button" onClick={() => onResetView?.()} disabled={!onResetView}>
+        <button type='button' onClick={() => onResetView?.()} disabled={onResetView === null}>
           Reset View
         </button>
       </div>

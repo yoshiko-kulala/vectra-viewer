@@ -86,6 +86,28 @@ export function AppShell() {
     }
   }, [updatePointCloudData])
 
+  const handleLoadPcdFile = useCallback(
+    async (file: File) => {
+      try {
+        setLoading(true)
+        setLoadingLabel('Loading PCD file: ' + file.name)
+        setLoadError(null)
+        const buffer = await file.arrayBuffer()
+        const loaded = await loadPcdFromArrayBuffer(buffer)
+        updatePointCloudData(loaded)
+        setSourceLabel(file.name)
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'Failed to load PCD file.'
+        setLoadError(message)
+        updatePointCloudData(null)
+        setSourceLabel(null)
+      } finally {
+        setLoading(false)
+      }
+    },
+    [updatePointCloudData],
+  )
+
   const handleLoadLasFile = useCallback(
     async (file: File) => {
       try {
@@ -170,6 +192,7 @@ export function AppShell() {
         onResetView={resetView}
         onLoadSamplePcd={handleLoadSamplePcd}
         onLoadSampleLas={handleLoadSampleLas}
+        onLoadPcdFile={handleLoadPcdFile}
         onLoadLasFile={handleLoadLasFile}
         onLoadSampleAnnotations={handleLoadSampleAnnotations}
         onToggleAnnotations={handleToggleAnnotations}

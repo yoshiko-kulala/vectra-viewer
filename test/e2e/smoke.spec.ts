@@ -5,6 +5,7 @@ test('annotation yaml loads, sidebar list selects, marker click works, and visib
 
   await expect(page.getByRole('heading', { name: 'Vectra Viewer' })).toBeVisible()
   await expect(page.locator('canvas.viewer-canvas')).toBeVisible()
+  await expect(page.getByText('Load PCD File')).toBeVisible()
 
   await page.getByRole('button', { name: 'Load Sample YAML' }).click()
   await expect(page.getByText('Annotations: 2')).toBeVisible()

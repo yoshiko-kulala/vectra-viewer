@@ -37,6 +37,7 @@ Open `http://localhost:5173`.
 ## Milestone 6 Features
 
 - `Load Sample YAML` loads annotation data from a bundled YAML sample string.
+- Toolbar supports local file loading for both `.pcd` and `.las`.
 - Annotation YAML is parsed and validated (`id/title/description/position/attachment`).
 - Annotation markers are rendered as visible red spheres in 3D space.
 - Annotation visibility can be toggled with Annotations ON/OFF.
