@@ -3,6 +3,9 @@ export type PointCloudData = {
   colors?: Uint8Array
   intensity?: Float32Array
   pointCount: number
+  sourcePointCount?: number
+  sampled?: boolean
+  sampleStep?: number
   bounds?: {
     min: [number, number, number]
     max: [number, number, number]

@@ -97,6 +97,9 @@ export function AppShell() {
         <Sidebar
           sourceLabel={sourceLabel}
           pointCount={pointCloudData?.pointCount ?? 0}
+          sourcePointCount={pointCloudData?.sourcePointCount ?? 0}
+          sampled={pointCloudData?.sampled ?? false}
+          sampleStep={pointCloudData?.sampleStep ?? 1}
           hasRGB={pointCloudData?.attributes.hasRGB ?? false}
           hasIntensity={pointCloudData?.attributes.hasIntensity ?? false}
           loadError={loadError}
