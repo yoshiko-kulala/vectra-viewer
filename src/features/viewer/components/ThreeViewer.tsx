@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import type { Annotation } from '../../../types/annotation'
-import type { PointCloudData } from '../../../types/pointCloud'
+import type { PointCloudData, PointCloudLodLevel } from '../../../types/pointCloud'
 import {
   createPointCloudObject,
   updatePointCloudObjectStyle,
@@ -26,6 +26,7 @@ type ThreeViewerProps = {
   focusRequest: AnnotationFocusRequest | null
   onAnnotationSelect: (annotationId: string | null) => void
   onAnnotationCreate: (position: { x: number; y: number; z: number }) => void
+  onRenderedPointStatsChange: (stats: { pointCount: number; sampled: boolean; sampleStep: number; fps: number | null }) => void
   onResetViewReady: (resetView: (() => void) | null) => void
 }
 
@@ -65,6 +66,47 @@ function applyAnnotationMarkerStyle(marker: THREE.Mesh, selected: boolean) {
   material.emissive.set(selected ? ANNOTATION_MARKER_SELECTED_EMISSIVE : ANNOTATION_MARKER_BASE_EMISSIVE)
 }
 
+function resolveLodLevels(data: PointCloudData): PointCloudLodLevel[] {
+  if (Array.isArray(data.lodLevels) && data.lodLevels.length > 0) {
+    return data.lodLevels
+  }
+
+  return [
+    {
+      id: 'base',
+      positions: data.positions,
+      colors: data.colors,
+      intensity: data.intensity,
+      pointCount: data.pointCount,
+      sampled: data.sampled ?? false,
+      sampleStep: data.sampleStep ?? 1,
+    },
+  ]
+}
+
+function toRenderableData(base: PointCloudData, level: PointCloudLodLevel): PointCloudData {
+  return {
+    ...base,
+    positions: level.positions,
+    colors: level.colors,
+    intensity: level.intensity,
+    pointCount: level.pointCount,
+    sampled: level.sampled,
+    sampleStep: level.sampleStep,
+  }
+}
+
+function getBoundsRadius(bounds: PointCloudData['bounds']): number {
+  if (bounds === undefined) {
+    return 1
+  }
+
+  const min = new THREE.Vector3(...bounds.min)
+  const max = new THREE.Vector3(...bounds.max)
+  const size = new THREE.Vector3().subVectors(max, min)
+  return Math.max(size.length() * 0.5, 1)
+}
+
 export function ThreeViewer({
   pointCloudData,
   annotations,
@@ -77,6 +119,7 @@ export function ThreeViewer({
   focusRequest,
   onAnnotationSelect,
   onAnnotationCreate,
+  onRenderedPointStatsChange,
   onResetViewReady,
 }: ThreeViewerProps) {
   const mountRef = useRef<HTMLDivElement | null>(null)
@@ -91,11 +134,21 @@ export function ThreeViewer({
   const annotationsVisibleRef = useRef(annotationsVisible)
   const annotationPlacementModeRef = useRef(annotationPlacementMode)
   const onAnnotationCreateRef = useRef(onAnnotationCreate)
+  const onRenderedPointStatsChangeRef = useRef(onRenderedPointStatsChange)
+  const pointCloudDataRef = useRef<PointCloudData | null>(pointCloudData)
+  const activeLodIndexRef = useRef(0)
+  const currentRenderDataRef = useRef<PointCloudData | null>(null)
+  const renderPointCloudRef = useRef<((fitCamera: boolean) => void) | null>(null)
   const styleOptionsRef = useRef({
     mode: displayMode,
     pointSize,
     monoColor,
   })
+  const interactionActiveRef = useRef(false)
+  const fpsRef = useRef<number | null>(null)
+  const lastFrameTimeRef = useRef<number | null>(null)
+  const fpsFrameCounterRef = useRef(0)
+  const fpsWindowStartRef = useRef<number | null>(null)
 
   useEffect(() => {
     pointSizeRef.current = pointSize
@@ -112,6 +165,10 @@ export function ThreeViewer({
   useEffect(() => {
     onAnnotationCreateRef.current = onAnnotationCreate
   }, [onAnnotationCreate])
+
+  useEffect(() => {
+    onRenderedPointStatsChangeRef.current = onRenderedPointStatsChange
+  }, [onRenderedPointStatsChange])
 
   useEffect(() => {
     styleOptionsRef.current = {
@@ -155,6 +212,107 @@ export function ThreeViewer({
     const centerNdc = new THREE.Vector2(0, 0)
     let lastPointerButton: number | null = null
     let pointerDown: { x: number; y: number; button: number } | null = null
+
+    const resolveNextLodIndex = (data: PointCloudData, currentIndex: number) => {
+      const levels = resolveLodLevels(data)
+      if (levels.length < 2) {
+        return 0
+      }
+
+      const maxIndex = levels.length - 1
+      if (interactionActiveRef.current) {
+        return 0
+      }
+
+      const radius = getBoundsRadius(data.bounds)
+      const distanceToTarget = camera.position.distanceTo(controls.target)
+      const projectedRatio = (distanceToTarget * Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5))) /
+        Math.max(radius, 1e-6)
+
+      let nextIndex = maxIndex
+      for (let i = 0; i <= maxIndex; i += 1) {
+        const coarseThreshold = 0.85 + (maxIndex - i) * 0.95
+        if (projectedRatio >= coarseThreshold) {
+          nextIndex = i
+          break
+        }
+      }
+
+      if (nextIndex > currentIndex && projectedRatio > 1.35 + (maxIndex - currentIndex) * 0.95) {
+        return currentIndex
+      }
+
+      if (nextIndex < currentIndex && projectedRatio < 0.65 + (maxIndex - currentIndex) * 0.95) {
+        return currentIndex
+      }
+
+      return nextIndex
+    }
+
+    const renderPointCloud = (fitCameraOnDataChange: boolean) => {
+      const data = pointCloudDataRef.current
+
+      if (pointsRef.current) {
+        scene.remove(pointsRef.current)
+        pointsRef.current.geometry.dispose()
+        ;(pointsRef.current.material as THREE.Material).dispose()
+        pointsRef.current = null
+      }
+
+      if (data === null) {
+        currentRenderDataRef.current = null
+        lastFittedDataRef.current = null
+        onRenderedPointStatsChangeRef.current({
+          pointCount: 0,
+          sampled: false,
+          sampleStep: 1,
+          fps: fpsRef.current,
+        })
+        return
+      }
+
+      const levels = resolveLodLevels(data)
+      const maxIndex = Math.max(0, levels.length - 1)
+      const lodIndex = Math.min(maxIndex, Math.max(0, activeLodIndexRef.current))
+      activeLodIndexRef.current = lodIndex
+
+      const level = levels[lodIndex]
+      const renderData = toRenderableData(data, level)
+
+      const points = createPointCloudObject(renderData, styleOptionsRef.current)
+      scene.add(points)
+      pointsRef.current = points
+      currentRenderDataRef.current = renderData
+
+      if (fitCameraOnDataChange && lastFittedDataRef.current !== data) {
+        fitCameraToData(camera, controls, data)
+        lastFittedDataRef.current = data
+      }
+
+      onRenderedPointStatsChangeRef.current({
+        pointCount: renderData.pointCount,
+        sampled: renderData.sampled ?? false,
+        sampleStep: renderData.sampleStep ?? 1,
+        fps: fpsRef.current,
+      })
+    }
+
+    const syncLodWithCamera = (force: boolean) => {
+      const data = pointCloudDataRef.current
+      if (data === null) {
+        return
+      }
+
+      const nextIndex = resolveNextLodIndex(data, activeLodIndexRef.current)
+      if (force === false && nextIndex === activeLodIndexRef.current) {
+        return
+      }
+
+      activeLodIndexRef.current = nextIndex
+      renderPointCloud(false)
+    }
+
+    renderPointCloudRef.current = renderPointCloud
 
     const getWorldPositionFromClientPoint = (clientX: number, clientY: number) => {
       const rect = renderer.domElement.getBoundingClientRect()
@@ -277,20 +435,34 @@ export function ThreeViewer({
     }
 
     const handleControlStart = () => {
+      interactionActiveRef.current = true
       if (lastPointerButton === 0) {
         recenterOrbitTargetFromScreenCenter()
       }
       lastPointerButton = null
+      syncLodWithCamera(true)
+    }
+
+    const handleControlChange = () => {
+      syncLodWithCamera(false)
+    }
+
+    const handleControlEnd = () => {
+      interactionActiveRef.current = false
+      syncLodWithCamera(true)
     }
 
     renderer.domElement.addEventListener('pointerdown', handlePointerDown)
     renderer.domElement.addEventListener('pointerup', handlePointerUp)
     controls.addEventListener('start', handleControlStart)
+    controls.addEventListener('change', handleControlChange)
+    controls.addEventListener('end', handleControlEnd)
 
     const resetView = () => {
       camera.position.copy(DEFAULT_CAMERA_POSITION)
       controls.target.set(0, 0, 0)
       controls.update()
+      syncLodWithCamera(true)
     }
     onResetViewReady(resetView)
 
@@ -307,8 +479,34 @@ export function ThreeViewer({
     resize()
 
     renderer.setAnimationLoop(() => {
+      const now = performance.now()
+      if (lastFrameTimeRef.current === null) {
+        lastFrameTimeRef.current = now
+        fpsWindowStartRef.current = now
+        fpsFrameCounterRef.current = 0
+      }
+
       controls.update()
       renderer.render(scene, camera)
+
+      fpsFrameCounterRef.current += 1
+      const fpsWindowStart = fpsWindowStartRef.current ?? now
+      const elapsed = now - fpsWindowStart
+      if (elapsed >= 500) {
+        fpsRef.current = Math.round((fpsFrameCounterRef.current * 1000) / elapsed)
+        fpsFrameCounterRef.current = 0
+        fpsWindowStartRef.current = now
+
+        const renderData = currentRenderDataRef.current
+        if (renderData) {
+          onRenderedPointStatsChangeRef.current({
+            pointCount: renderData.pointCount,
+            sampled: renderData.sampled ?? false,
+            sampleStep: renderData.sampleStep ?? 1,
+            fps: fpsRef.current,
+          })
+        }
+      }
     })
 
     sceneRef.current = scene
@@ -320,6 +518,8 @@ export function ThreeViewer({
       resizeObserver.disconnect()
       renderer.setAnimationLoop(null)
       controls.removeEventListener('start', handleControlStart)
+      controls.removeEventListener('change', handleControlChange)
+      controls.removeEventListener('end', handleControlEnd)
       renderer.domElement.removeEventListener('pointerdown', handlePointerDown)
       renderer.domElement.removeEventListener('pointerup', handlePointerUp)
       controls.dispose()
@@ -348,6 +548,8 @@ export function ThreeViewer({
       }
 
       annotationMarkerByIdRef.current.clear()
+      currentRenderDataRef.current = null
+      renderPointCloudRef.current = null
 
       if (renderer.domElement.parentNode === mountNode) {
         mountNode.removeChild(renderer.domElement)
@@ -362,34 +564,14 @@ export function ThreeViewer({
   }, [onAnnotationSelect, onResetViewReady])
 
   useEffect(() => {
-    const scene = sceneRef.current
-    const camera = cameraRef.current
-    const controls = controlsRef.current
-
-    if (scene === null || camera === null || controls === null) {
-      return
-    }
-
-    if (pointsRef.current) {
-      scene.remove(pointsRef.current)
-      pointsRef.current.geometry.dispose()
-      ;(pointsRef.current.material as THREE.Material).dispose()
-      pointsRef.current = null
-    }
-
-    if (pointCloudData === null) {
-      lastFittedDataRef.current = null
-      return
-    }
-
-    const points = createPointCloudObject(pointCloudData, styleOptionsRef.current)
-    scene.add(points)
-    pointsRef.current = points
-
-    if (lastFittedDataRef.current !== pointCloudData) {
-      fitCameraToData(camera, controls, pointCloudData)
-      lastFittedDataRef.current = pointCloudData
-    }
+    pointCloudDataRef.current = pointCloudData
+    activeLodIndexRef.current = 0
+    interactionActiveRef.current = false
+    fpsRef.current = null
+    lastFrameTimeRef.current = null
+    fpsWindowStartRef.current = null
+    fpsFrameCounterRef.current = 0
+    renderPointCloudRef.current?.(true)
   }, [pointCloudData])
 
   useEffect(() => {
@@ -398,11 +580,12 @@ export function ThreeViewer({
     }
 
     const points = pointsRef.current
-    if (points === null) {
+    const renderData = currentRenderDataRef.current
+    if (points === null || renderData === null) {
       return
     }
 
-    updatePointCloudObjectStyle(points, pointCloudData, {
+    updatePointCloudObjectStyle(points, renderData, {
       mode: displayMode,
       pointSize,
       monoColor,

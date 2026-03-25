@@ -1,4 +1,4 @@
-import type { PointCloudData } from '../../types/pointCloud'
+import type { PointCloudData, PointCloudLodLevel } from '../../types/pointCloud'
 
 type LasHeader = {
   versionMajor: number
@@ -19,7 +19,18 @@ type ParseLasOptions = {
   maxPoints?: number
 }
 
+type SampledLevel = {
+  positions: Float32Array
+  intensity: Float32Array
+  colors?: Uint8Array
+  pointCount: number
+  sampled: boolean
+  sampleStep: number
+}
+
 export const DEFAULT_MAX_RENDER_POINTS = 800_000
+export const DEFAULT_MEDIUM_LOD_MULTIPLIER = 2
+export const DEFAULT_FINE_LOD_MULTIPLIER = 4
 
 function readSignature(view: DataView): string {
   return String.fromCharCode(view.getUint8(0), view.getUint8(1), view.getUint8(2), view.getUint8(3))
@@ -148,89 +159,218 @@ function normalizeColor(value: number, from16Bit: boolean): number {
   return Math.min(255, Math.round(value))
 }
 
-export function parseLasToPointCloudData(
-  buffer: ArrayBuffer,
-  options: ParseLasOptions = {},
-): PointCloudData {
-  const header = parseHeader(buffer)
-  const view = new DataView(buffer)
+function createMulberry32(seed: number): () => number {
+  let state = seed >>> 0
+  return () => {
+    state = (state + 0x6d2b79f5) | 0
+    let t = Math.imul(state ^ (state >>> 15), 1 | state)
+    t ^= t + Math.imul(t ^ (t >>> 7), 61 | t)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
 
-  const maxPoints = Math.max(1, options.maxPoints ?? DEFAULT_MAX_RENDER_POINTS)
-  const sampleStep = header.pointCount > maxPoints ? Math.ceil(header.pointCount / maxPoints) : 1
-  const sampledPointCount = Math.ceil(header.pointCount / sampleStep)
+function reservoirSampleRange(totalCount: number, targetCount: number, seed: number): Uint32Array {
+  if (targetCount >= totalCount) {
+    const all = new Uint32Array(totalCount)
+    for (let i = 0; i < totalCount; i += 1) {
+      all[i] = i
+    }
+    return all
+  }
 
-  const positions = new Float32Array(sampledPointCount * 3)
-  const intensity = new Float32Array(sampledPointCount)
+  const rand = createMulberry32(seed)
+  const reservoir = new Uint32Array(targetCount)
 
-  const rgbOffset = getRgbOffset(header.pointFormat)
-  const rawColors = rgbOffset === null ? null : new Uint16Array(sampledPointCount * 3)
+  for (let i = 0; i < targetCount; i += 1) {
+    reservoir[i] = i
+  }
+
+  for (let i = targetCount; i < totalCount; i += 1) {
+    const j = Math.floor(rand() * (i + 1))
+    if (j < targetCount) {
+      reservoir[j] = i
+    }
+  }
+
+  reservoir.sort()
+  return reservoir
+}
+
+function reservoirSampleFromArray(values: Uint32Array, targetCount: number, seed: number): Uint32Array {
+  if (targetCount >= values.length) {
+    return values.slice()
+  }
+
+  const rand = createMulberry32(seed)
+  const reservoir = new Uint32Array(targetCount)
+
+  for (let i = 0; i < targetCount; i += 1) {
+    reservoir[i] = values[i]
+  }
+
+  for (let i = targetCount; i < values.length; i += 1) {
+    const j = Math.floor(rand() * (i + 1))
+    if (j < targetCount) {
+      reservoir[j] = values[i]
+    }
+  }
+
+  reservoir.sort()
+  return reservoir
+}
+
+function buildSampledLevel(
+  view: DataView,
+  bufferByteLength: number,
+  header: LasHeader,
+  rgbOffset: number | null,
+  sourceIndices: Uint32Array,
+): SampledLevel {
+  const pointCount = sourceIndices.length
+  const positions = new Float32Array(pointCount * 3)
+  const intensity = new Float32Array(pointCount)
+
+  const rawColors = rgbOffset === null ? null : new Uint16Array(pointCount * 3)
   let has16BitColor = false
 
-  let sampledIndex = 0
+  let written = 0
 
-  for (let sourceIndex = 0; sourceIndex < header.pointCount; sourceIndex += sampleStep) {
+  for (let i = 0; i < sourceIndices.length; i += 1) {
+    const sourceIndex = sourceIndices[i]
     const base = header.pointDataOffset + sourceIndex * header.pointRecordLength
-    if (base + header.pointRecordLength > buffer.byteLength) {
-      break
+    if (base + header.pointRecordLength > bufferByteLength) {
+      continue
     }
 
     const x = view.getInt32(base, true) * header.scaleX + header.offsetX
     const y = view.getInt32(base + 4, true) * header.scaleY + header.offsetY
     const z = view.getInt32(base + 8, true) * header.scaleZ + header.offsetZ
 
-    positions[sampledIndex * 3] = x
-    positions[sampledIndex * 3 + 1] = y
-    positions[sampledIndex * 3 + 2] = z
+    positions[written * 3] = x
+    positions[written * 3 + 1] = y
+    positions[written * 3 + 2] = z
 
-    intensity[sampledIndex] = view.getUint16(base + 12, true)
+    intensity[written] = view.getUint16(base + 12, true)
 
     if (rawColors && rgbOffset !== null) {
       const r = view.getUint16(base + rgbOffset, true)
       const g = view.getUint16(base + rgbOffset + 2, true)
       const b = view.getUint16(base + rgbOffset + 4, true)
 
-      rawColors[sampledIndex * 3] = r
-      rawColors[sampledIndex * 3 + 1] = g
-      rawColors[sampledIndex * 3 + 2] = b
+      rawColors[written * 3] = r
+      rawColors[written * 3 + 1] = g
+      rawColors[written * 3 + 2] = b
 
       if (r > 255 || g > 255 || b > 255) {
         has16BitColor = true
       }
     }
 
-    sampledIndex += 1
+    written += 1
   }
 
-  if (sampledIndex === 0) {
+  if (written === 0) {
     throw new Error('LAS contains no readable points.')
   }
 
-  const effectivePositions =
-    sampledIndex === sampledPointCount ? positions : positions.slice(0, sampledIndex * 3)
-  const effectiveIntensity = sampledIndex === sampledPointCount ? intensity : intensity.slice(0, sampledIndex)
+  const effectivePositions = written === pointCount ? positions : positions.slice(0, written * 3)
+  const effectiveIntensity = written === pointCount ? intensity : intensity.slice(0, written)
 
   let colors: Uint8Array | undefined
   if (rawColors) {
-    const effectiveRawColors =
-      sampledIndex === sampledPointCount ? rawColors : rawColors.slice(0, sampledIndex * 3)
+    const effectiveRawColors = written === pointCount ? rawColors : rawColors.slice(0, written * 3)
     colors = new Uint8Array(effectiveRawColors.length)
     for (let i = 0; i < effectiveRawColors.length; i += 1) {
       colors[i] = normalizeColor(effectiveRawColors[i], has16BitColor)
     }
   }
 
+  const approximateSampleStep = Math.max(1, Math.round(header.pointCount / written))
+
   return {
     positions: effectivePositions,
-    colors,
     intensity: effectiveIntensity,
-    pointCount: sampledIndex,
+    colors,
+    pointCount: written,
+    sampled: written < header.pointCount,
+    sampleStep: approximateSampleStep,
+  }
+}
+
+function toLodLevel(id: string, level: SampledLevel): PointCloudLodLevel {
+  return {
+    id,
+    positions: level.positions,
+    colors: level.colors,
+    intensity: level.intensity,
+    pointCount: level.pointCount,
+    sampled: level.sampled,
+    sampleStep: level.sampleStep,
+  }
+}
+
+export function parseLasToPointCloudData(
+  buffer: ArrayBuffer,
+  options: ParseLasOptions = {},
+): PointCloudData {
+  const header = parseHeader(buffer)
+  const view = new DataView(buffer)
+  const rgbOffset = getRgbOffset(header.pointFormat)
+
+  const coarseTarget = Math.max(1, Math.min(header.pointCount, options.maxPoints ?? DEFAULT_MAX_RENDER_POINTS))
+  const mediumTarget = Math.max(
+    coarseTarget,
+    Math.min(header.pointCount, coarseTarget * DEFAULT_MEDIUM_LOD_MULTIPLIER),
+  )
+  const fineTarget = Math.max(
+    mediumTarget,
+    Math.min(header.pointCount, coarseTarget * DEFAULT_FINE_LOD_MULTIPLIER),
+  )
+
+  const fineIndices = reservoirSampleRange(header.pointCount, fineTarget, 0x9e3779b9)
+  const mediumIndices =
+    mediumTarget < fineTarget
+      ? reservoirSampleFromArray(fineIndices, mediumTarget, 0x85ebca6b)
+      : fineIndices
+  const coarseIndices =
+    coarseTarget < mediumIndices.length
+      ? reservoirSampleFromArray(mediumIndices, coarseTarget, 0xc2b2ae35)
+      : mediumIndices
+
+  const coarseLevel = buildSampledLevel(view, buffer.byteLength, header, rgbOffset, coarseIndices)
+  const mediumLevel =
+    mediumIndices.length > coarseIndices.length
+      ? buildSampledLevel(view, buffer.byteLength, header, rgbOffset, mediumIndices)
+      : coarseLevel
+  const fineLevel =
+    fineIndices.length > mediumIndices.length
+      ? buildSampledLevel(view, buffer.byteLength, header, rgbOffset, fineIndices)
+      : mediumLevel
+
+  const lodLevels: PointCloudLodLevel[] = []
+  lodLevels.push(toLodLevel('coarse', coarseLevel))
+  if (mediumLevel.pointCount > coarseLevel.pointCount) {
+    lodLevels.push(toLodLevel('medium', mediumLevel))
+  }
+  if (fineLevel.pointCount > mediumLevel.pointCount) {
+    lodLevels.push(toLodLevel('fine', fineLevel))
+  }
+
+  const referenceLevel = lodLevels[lodLevels.length - 1]
+
+  return {
+    positions: coarseLevel.positions,
+    colors: coarseLevel.colors,
+    intensity: coarseLevel.intensity,
+    pointCount: coarseLevel.pointCount,
     sourcePointCount: header.pointCount,
-    sampled: sampleStep > 1,
-    sampleStep,
-    bounds: computeBounds(effectivePositions),
+    sampled: coarseLevel.sampled,
+    sampleStep: coarseLevel.sampleStep,
+    lodLevels,
+    bounds: computeBounds(referenceLevel.positions),
     attributes: {
-      hasRGB: Boolean(colors && colors.length > 0),
-      hasIntensity: effectiveIntensity.length > 0,
+      hasRGB: Boolean(referenceLevel.colors && referenceLevel.colors.length > 0),
+      hasIntensity: Boolean(referenceLevel.intensity && referenceLevel.intensity.length > 0),
     },
   }
 }

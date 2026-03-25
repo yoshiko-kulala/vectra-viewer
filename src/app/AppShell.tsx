@@ -30,6 +30,12 @@ export function AppShell() {
   const [pointSize, setPointSize] = useState(0.04)
   const [monoColor, setMonoColor] = useState('#8ec5ff')
   const [sidebarWidth, setSidebarWidth] = useState(320)
+  const [renderedPointStats, setRenderedPointStats] = useState({
+    pointCount: 0,
+    sampled: false,
+    sampleStep: 1,
+    fps: null as number | null,
+  })
   const sidebarWidthRef = useRef(sidebarWidth)
 
   const modeAvailability = useMemo(() => getModeAvailability(pointCloudData), [pointCloudData])
@@ -41,6 +47,12 @@ export function AppShell() {
   const updatePointCloudData = useCallback((data: PointCloudData | null) => {
     setPointCloudData(data)
     setDisplayMode((current) => resolveDisplayMode(data, current))
+    setRenderedPointStats({
+      pointCount: data?.pointCount ?? 0,
+      sampled: data?.sampled ?? false,
+      sampleStep: data?.sampleStep ?? 1,
+      fps: null,
+    })
   }, [])
 
   const handleResetViewReady = useCallback((nextResetView: (() => void) | null) => {
@@ -51,6 +63,13 @@ export function AppShell() {
 
     setResetView(() => nextResetView)
   }, [])
+
+  const handleRenderedPointStatsChange = useCallback(
+    (stats: { pointCount: number; sampled: boolean; sampleStep: number; fps: number | null }) => {
+      setRenderedPointStats(stats)
+    },
+    [],
+  )
 
   const handleLoadPcdFile = useCallback(
     async (file: File) => {
@@ -306,6 +325,7 @@ export function AppShell() {
           focusRequest={focusRequest}
           onAnnotationSelect={setSelectedAnnotationId}
           onAnnotationCreate={handleAnnotationCreate}
+          onRenderedPointStatsChange={handleRenderedPointStatsChange}
           onResetViewReady={handleResetViewReady}
         />
         <div
@@ -327,10 +347,11 @@ export function AppShell() {
           onUpdateAnnotation={handleUpdateAnnotation}
           onDeleteAnnotation={handleDeleteAnnotation}
           onExportAnnotations={handleExportAnnotations}
-          pointCount={pointCloudData?.pointCount ?? 0}
+          pointCount={renderedPointStats.pointCount}
           sourcePointCount={pointCloudData?.sourcePointCount ?? 0}
-          sampled={pointCloudData?.sampled ?? false}
-          sampleStep={pointCloudData?.sampleStep ?? 1}
+          sampled={renderedPointStats.sampled}
+          sampleStep={renderedPointStats.sampleStep}
+          fps={renderedPointStats.fps}
           hasRGB={pointCloudData?.attributes.hasRGB ?? false}
           hasIntensity={pointCloudData?.attributes.hasIntensity ?? false}
           displayMode={displayMode}

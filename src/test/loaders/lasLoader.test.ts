@@ -65,7 +65,9 @@ describe('parseLasToPointCloudData', () => {
 
     expect(data.sourcePointCount).toBe(10)
     expect(data.sampled).toBe(true)
-    expect(data.sampleStep).toBe(4)
+    expect(data.sampleStep).toBe(3)
     expect(data.pointCount).toBe(3)
+    expect(data.lodLevels?.map((level) => level.id)).toEqual(['coarse', 'medium', 'fine'])
+    expect(data.lodLevels?.map((level) => level.pointCount)).toEqual([3, 6, 10])
   })
 })

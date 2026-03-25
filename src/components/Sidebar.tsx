@@ -22,6 +22,7 @@ type SidebarProps = {
   sourcePointCount: number
   sampled: boolean
   sampleStep: number
+  fps: number | null
   hasRGB: boolean
   hasIntensity: boolean
   displayMode: DisplayMode
@@ -44,6 +45,7 @@ export function Sidebar({
   sourcePointCount,
   sampled,
   sampleStep,
+  fps,
   hasRGB,
   hasIntensity,
   displayMode,
@@ -154,6 +156,7 @@ export function Sidebar({
       <p>{pointCount > 0 ? 'Rendered points: ' + pointCount : 'No point cloud loaded yet.'}</p>
       {pointCount > 0 ? <p>Source points: {sourcePointCount}</p> : null}
       {sampled ? <p>Sampling: enabled (every {sampleStep} points)</p> : null}
+      <p>FPS: {fps === null ? 'measuring...' : fps}</p>
       <p>Mode: {displayMode}</p>
       <p>RGB: {hasRGB ? 'available' : 'not available'}</p>
       <p>Intensity: {hasIntensity ? 'available' : 'not available'}</p>
