@@ -3,11 +3,9 @@ import type { DisplayMode, ModeAvailability } from '../features/viewer/lib/displ
 
 type ToolbarProps = {
   onResetView: (() => void) | null
-  onLoadSamplePcd: () => void
-  onLoadSampleLas: () => void
   onLoadPcdFile: (file: File) => void
   onLoadLasFile: (file: File) => void
-  onLoadSampleAnnotations: () => void
+  onLoadYamlFile: (file: File) => void
   onToggleAnnotations: () => void
   onTogglePlacementMode: () => void
   annotationPlacementMode: boolean
@@ -25,11 +23,9 @@ type ToolbarProps = {
 
 export function Toolbar({
   onResetView,
-  onLoadSamplePcd,
-  onLoadSampleLas,
   onLoadPcdFile,
   onLoadLasFile,
-  onLoadSampleAnnotations,
+  onLoadYamlFile,
   onToggleAnnotations,
   onTogglePlacementMode,
   annotationPlacementMode,
@@ -46,6 +42,7 @@ export function Toolbar({
 }: ToolbarProps) {
   const pcdFileInputId = useId()
   const lasFileInputId = useId()
+  const yamlFileInputId = useId()
 
   return (
     <header className='toolbar'>
@@ -54,13 +51,6 @@ export function Toolbar({
         <span className='status-tag'>{loading ? loadingLabel : 'PCD/LAS loader ready'}</span>
       </div>
       <div className='toolbar-right'>
-        <button type='button' onClick={onLoadSamplePcd} disabled={loading}>
-          Load Sample PCD
-        </button>
-        <button type='button' onClick={onLoadSampleLas} disabled={loading}>
-          Load Sample LAS
-        </button>
-
         <label htmlFor={pcdFileInputId} className={'file-button' + (loading ? ' is-disabled' : '')}>
           Load PCD File
         </label>
@@ -97,9 +87,24 @@ export function Toolbar({
           }}
         />
 
-        <button type='button' onClick={onLoadSampleAnnotations} disabled={loading}>
-          Load Sample YAML
-        </button>
+        <label htmlFor={yamlFileInputId} className={'file-button' + (loading ? ' is-disabled' : '')}>
+          Load YAML
+        </label>
+        <input
+          id={yamlFileInputId}
+          className='file-input'
+          type='file'
+          accept='.yaml,.yml,text/yaml,application/yaml'
+          disabled={loading}
+          onChange={(event) => {
+            const file = event.target.files?.[0]
+            if (file) {
+              onLoadYamlFile(file)
+              event.target.value = ''
+            }
+          }}
+        />
+
         <button type='button' onClick={onToggleAnnotations}>
           Annotations {annotationsVisible ? 'ON' : 'OFF'}
         </button>
