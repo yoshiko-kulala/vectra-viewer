@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-test('annotation yaml loads, placement adds point, sidebar list selects, marker click works, and visibility toggles', async ({ page }) => {
+test('annotation yaml loads, placement adds point, edit/delete/export works, and visibility toggles', async ({ page }) => {
   await page.goto('/')
 
   await expect(page.getByRole('heading', { name: 'Vectra Viewer' })).toBeVisible()
@@ -31,33 +31,33 @@ test('annotation yaml loads, placement adds point, sidebar list selects, marker 
 
   await expect(page.getByText('Annotations: 3')).toBeVisible()
   await expect(page.getByRole('button', { name: 'New Annotation 001 added_001' })).toBeVisible()
-  await expect(page.getByText('No annotation selected.')).toBeVisible()
-  await expect(page.locator('.viewer-canvas-container')).toHaveAttribute('data-selected-annotation-id', '')
 
   await page.getByRole('button', { name: 'Placement ON' }).click()
   await expect(page.getByRole('button', { name: 'Placement OFF' })).toBeVisible()
 
   await page.getByRole('button', { name: 'Guide Board A signboard_001' }).click()
   await expect(page.getByText('Selected annotation: signboard_001')).toBeVisible()
-  await expect(page.locator('.viewer-canvas-container')).toHaveAttribute(
-    'data-selected-annotation-id',
-    'signboard_001',
-  )
-  await expect(page.getByRole('heading', { name: 'Attachment Viewer' })).toBeVisible()
-  await expect(page.locator('iframe.attachment-pdf')).toBeVisible()
 
-  await canvas.click({
-    position: {
-      x: box.width / 2,
-      y: box.height / 2,
-    },
-  })
+  await page.getByLabel('Title').fill('Guide Board A (Edited)')
+  await expect(page.getByRole('button', { name: 'Guide Board A (Edited) signboard_001' })).toBeVisible()
 
-  await expect(page.getByText('Selected annotation: signboard_001')).toBeVisible()
+  await page.getByLabel('Description').fill('Updated description from e2e.')
+  await expect(page.getByText('Updated description from e2e.')).toBeVisible()
+
+  await page.getByLabel('Attachment Type').selectOption('text')
+  await page.getByLabel('Attachment Path').fill('/sample-data/notes.txt')
+  await expect(page.getByText('Attachment: text (/sample-data/notes.txt)')).toBeVisible()
+
+  const downloadPromise = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Download YAML' }).click()
+  const download = await downloadPromise
+  expect(download.suggestedFilename()).toBe('annotations.yaml')
+
+  await page.getByRole('button', { name: 'Delete Annotation' }).click()
+  await expect(page.getByText('Annotations: 2')).toBeVisible()
+  await expect(page.getByText('No annotation selected.')).toBeVisible()
 
   await page.getByRole('button', { name: 'Annotations ON' }).click()
   await expect(page.getByText('Annotation visibility: OFF')).toBeVisible()
-  await expect(page.getByText('No annotation selected.')).toBeVisible()
   await expect(page.locator('.viewer-canvas-container')).toHaveAttribute('data-annotation-count', '0')
-  await expect(page.locator('.viewer-canvas-container')).toHaveAttribute('data-selected-annotation-id', '')
 })

@@ -1,4 +1,4 @@
-import { load as loadYaml } from 'js-yaml'
+import { dump as dumpYaml, load as loadYaml } from 'js-yaml'
 import type { Annotation, AttachmentType } from '../../types/annotation'
 
 type RawAnnotation = {
@@ -101,5 +101,42 @@ export function parseAnnotationYaml(yamlText: string): Annotation[] {
       throw new Error(`Invalid annotation YAML: annotations[${index}] must be an object.`)
     }
     return validateAnnotation(item as RawAnnotation, index)
+  })
+}
+
+export function serializeAnnotationYaml(annotations: Annotation[]): string {
+  const payload = {
+    annotations: annotations.map((annotation) => {
+      const serialized = {
+        id: annotation.id,
+        title: annotation.title,
+        description: annotation.description,
+        position: {
+          x: annotation.position.x,
+          y: annotation.position.y,
+          z: annotation.position.z,
+        },
+      } as {
+        id: string
+        title: string
+        description: string
+        position: { x: number; y: number; z: number }
+        attachment?: { type: AttachmentType; path: string }
+      }
+
+      if (annotation.attachment !== undefined) {
+        serialized.attachment = {
+          type: annotation.attachment.type,
+          path: annotation.attachment.path,
+        }
+      }
+
+      return serialized
+    }),
+  }
+
+  return dumpYaml(payload, {
+    noRefs: true,
+    lineWidth: 120,
   })
 }
