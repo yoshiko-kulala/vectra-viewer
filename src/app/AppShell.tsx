@@ -235,25 +235,74 @@ export function AppShell() {
     [selectedAnnotationId],
   )
 
+  const downloadYamlFile = useCallback((yamlText: string) => {
+    const blob = new Blob([yamlText], { type: 'text/yaml;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = 'annotations.yaml'
+    link.style.display = 'none'
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+    URL.revokeObjectURL(url)
+  }, [])
+
   const handleExportAnnotations = useCallback(() => {
     try {
       const yamlText = serializeAnnotationYaml(annotations)
-      const blob = new Blob([yamlText], { type: 'text/yaml;charset=utf-8' })
-      const url = URL.createObjectURL(blob)
-      const link = document.createElement('a')
-      link.href = url
-      link.download = 'annotations.yaml'
-      link.style.display = 'none'
-      document.body.appendChild(link)
-      link.click()
-      document.body.removeChild(link)
-      URL.revokeObjectURL(url)
+      downloadYamlFile(yamlText)
       setAnnotationError(null)
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Failed to export annotations YAML.'
       setAnnotationError(message)
     }
-  }, [annotations])
+  }, [annotations, downloadYamlFile])
+
+  const handleSaveAnnotations = useCallback(async () => {
+    try {
+      const yamlText = serializeAnnotationYaml(annotations)
+      const savePicker = (window as { showSaveFilePicker?: unknown }).showSaveFilePicker
+
+      if (typeof savePicker !== 'function') {
+        downloadYamlFile(yamlText)
+        setAnnotationError(null)
+        return
+      }
+
+      const fileHandle = await (
+        savePicker as (options: {
+          suggestedName: string
+          types: Array<{ description: string; accept: Record<string, string[]> }>
+        }) => Promise<{
+          createWritable: () => Promise<{
+            write: (data: string) => Promise<void>
+            close: () => Promise<void>
+          }>
+        }>
+      )({
+        suggestedName: 'annotations.yaml',
+        types: [
+          {
+            description: 'YAML file',
+            accept: { 'application/yaml': ['.yaml', '.yml'], 'text/yaml': ['.yaml', '.yml'] },
+          },
+        ],
+      })
+
+      const writable = await fileHandle.createWritable()
+      await writable.write(yamlText)
+      await writable.close()
+      setAnnotationError(null)
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') {
+        return
+      }
+
+      const message = error instanceof Error ? error.message : 'Failed to save annotations YAML.'
+      setAnnotationError(message)
+    }
+  }, [annotations, downloadYamlFile])
 
   const handleSidebarResizeStart = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
     event.preventDefault()
@@ -365,6 +414,7 @@ export function AppShell() {
           onUpdateAnnotation={handleUpdateAnnotation}
           onDeleteAnnotation={handleDeleteAnnotation}
           onExportAnnotations={handleExportAnnotations}
+          onSaveAnnotations={handleSaveAnnotations}
           pointCount={pointCloudData?.pointCount ?? 0}
           sourcePointCount={pointCloudData?.sourcePointCount ?? 0}
           sampled={pointCloudData?.sampled ?? false}

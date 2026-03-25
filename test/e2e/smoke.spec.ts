@@ -45,8 +45,11 @@ test('annotation yaml loads, placement adds point, edit/delete/export works, and
   await expect(page.getByText('Updated description from e2e.')).toBeVisible()
 
   await page.getByLabel('Attachment Type').selectOption('text')
-  await page.getByLabel('Attachment Path').fill('/sample-data/notes.txt')
-  await expect(page.getByText('Attachment: text (/sample-data/notes.txt)')).toBeVisible()
+  await page.getByLabel('Attachment Path').fill('/sample-data/__missing__.txt')
+  await expect(page.getByText('Attachment: text (/sample-data/__missing__.txt)')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Save YAML' })).toBeVisible()
+  await expect(page.locator('iframe.attachment-text-frame')).toHaveCount(0)
+  await expect(page.getByText('Text attachment could not be loaded:')).toBeVisible()
 
   const downloadPromise = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Download YAML' }).click()

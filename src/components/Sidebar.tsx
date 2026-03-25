@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { resolveAttachmentPath } from '../features/annotations/attachmentPath'
 import type { DisplayMode } from '../features/viewer/lib/displayMode'
 import type { Annotation, AttachmentType } from '../types/annotation'
@@ -17,6 +18,7 @@ type SidebarProps = {
   ) => void
   onDeleteAnnotation: (annotationId: string) => void
   onExportAnnotations: () => void
+  onSaveAnnotations: () => void
   pointCount: number
   sourcePointCount: number
   sampled: boolean
@@ -39,6 +41,7 @@ export function Sidebar({
   onUpdateAnnotation,
   onDeleteAnnotation,
   onExportAnnotations,
+  onSaveAnnotations,
   pointCount,
   sourcePointCount,
   sampled,
@@ -52,6 +55,62 @@ export function Sidebar({
   const selectedAttachmentType = selectedAttachment?.type ?? 'none'
   const resolvedAttachmentPath =
     selectedAttachment === undefined ? null : resolveAttachmentPath(selectedAttachment.path)
+  const [textAttachmentContent, setTextAttachmentContent] = useState<string | null>(null)
+  const [textAttachmentLoading, setTextAttachmentLoading] = useState(false)
+  const [textAttachmentError, setTextAttachmentError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (selectedAttachment?.type !== 'text' || resolvedAttachmentPath === null) {
+      setTextAttachmentLoading(false)
+      setTextAttachmentError(null)
+      setTextAttachmentContent(null)
+      return
+    }
+
+    const controller = new AbortController()
+
+    const loadText = async () => {
+      try {
+        setTextAttachmentLoading(true)
+        setTextAttachmentError(null)
+        setTextAttachmentContent(null)
+
+        const response = await fetch(resolvedAttachmentPath, {
+          signal: controller.signal,
+          cache: 'no-store',
+        })
+
+        if (response.ok === false) {
+          throw new Error('HTTP ' + response.status)
+        }
+
+        const text = await response.text()
+        const normalized = text.trimStart().toLowerCase()
+
+        if (normalized.startsWith('<!doctype html') || normalized.startsWith('<html')) {
+          throw new Error('Attachment path resolved to HTML instead of text data.')
+        }
+
+        setTextAttachmentContent(text)
+      } catch (error) {
+        if (error instanceof DOMException && error.name === 'AbortError') {
+          return
+        }
+
+        const message =
+          error instanceof Error ? error.message : 'Unknown error while loading text attachment.'
+        setTextAttachmentError('Text attachment could not be loaded: ' + message)
+      } finally {
+        setTextAttachmentLoading(false)
+      }
+    }
+
+    void loadText()
+
+    return () => {
+      controller.abort()
+    }
+  }, [resolvedAttachmentPath, selectedAttachment?.type])
 
   const handleAttachmentTypeChange = (nextType: AttachmentType | 'none') => {
     if (selectedAnnotation === null) {
@@ -109,6 +168,9 @@ export function Sidebar({
       <div className='annotation-actions'>
         <button type='button' className='annotation-action-button' onClick={onExportAnnotations}>
           Download YAML
+        </button>
+        <button type='button' className='annotation-action-button' onClick={onSaveAnnotations}>
+          Save YAML
         </button>
       </div>
       {annotations.length === 0 ? (
@@ -245,11 +307,11 @@ export function Sidebar({
           {selectedAttachment?.type === 'text' ? (
             resolvedAttachmentPath ? (
               <div className='attachment-panel'>
-                <iframe
-                  className='attachment-text-frame'
-                  title='Text attachment preview'
-                  src={resolvedAttachmentPath}
-                />
+                {textAttachmentLoading ? <p>Loading text attachment...</p> : null}
+                {textAttachmentError ? <p className='error-text'>{textAttachmentError}</p> : null}
+                {textAttachmentContent !== null ? (
+                  <pre className='attachment-text-content'>{textAttachmentContent}</pre>
+                ) : null}
                 <a
                   className='attachment-link'
                   href={resolvedAttachmentPath}
