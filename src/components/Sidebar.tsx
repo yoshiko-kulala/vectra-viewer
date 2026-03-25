@@ -18,7 +18,6 @@ type SidebarProps = {
   ) => void
   onDeleteAnnotation: (annotationId: string) => void
   onExportAnnotations: () => void
-  onSaveAnnotations: () => void
   pointCount: number
   sourcePointCount: number
   sampled: boolean
@@ -41,7 +40,6 @@ export function Sidebar({
   onUpdateAnnotation,
   onDeleteAnnotation,
   onExportAnnotations,
-  onSaveAnnotations,
   pointCount,
   sourcePointCount,
   sampled,
@@ -168,9 +166,6 @@ export function Sidebar({
       <div className='annotation-actions'>
         <button type='button' className='annotation-action-button' onClick={onExportAnnotations}>
           Download YAML
-        </button>
-        <button type='button' className='annotation-action-button' onClick={onSaveAnnotations}>
-          Save YAML
         </button>
       </div>
       {annotations.length === 0 ? (
