@@ -830,93 +830,132 @@ Codex は以下を守ること。
 
 ---
 
-## 20. 将来拡張候補
+## 20. マイルストーン再整理（2026-03-25時点）
 
-* LAZ 対応
-* E57 変換パイプライン
-* annotation GUI 編集
-* annotation の新規打点
-* カメラ状態保存
-* 点群分割ロード
-* LOD
-* intensity カラーマップ選択
-* 複数点群切替
-* URL パラメータによるシーン共有
----
+この節では、実装済み範囲と今後の実装計画を分けて管理する。
 
-## 21. 追加マイルストーン（実施済み）
+### 20.1 実装済みマイルストーン
 
-本仕様書の Milestone 0〜9 実装過程で、実運用上必要となった追加対応を以下に記録する。
+* Milestone 0〜9（初期仕様）
+* Milestone 10（annotation 新規打点）
+* Milestone 11（annotation 編集・保存（YAML download））
 
-### 21.1 互換性・読み込み安定化
+### 20.2 実装済み追加対応（運用中に発生した改善）
 
 * LAS 1.4 対応および `LAS contains no points` 誤判定修正
 * sample LAS 判定強化（HTML 誤取得時の明示エラー）
-* ローカル `.pcd` 読み込み UI 追加（`Load PCD File`）
-
-### 21.2 パフォーマンス・軽量化追加
-
 * 大規模 LAS の描画クラッシュ回避（初期描画点数上限 + サンプリング）
 * mode / point size / mono color 更新時の geometry 再生成回避
-
-### 21.3 カメラ・操作性改善
-
 * mode / point size 変更時の視点飛び修正
 * 回転中心を画面中心寄りに補正
 * annotation ON/OFF 切替時に点群が消える不具合修正
-
-### 21.4 annotation UX 改善
-
-* サイドバー annotation リスト表示
-* リスト選択時のカメラフォーカス移動
-* サイドバー幅のドラッグリサイズ
-* レイアウト調整（viewer 高さ抑制 + sidebar 縦スクロール）
-
-### 21.5 添付表示改善
-
+* サイドバー annotation リスト表示 + リスト選択時カメラフォーカス
+* サイドバー幅ドラッグリサイズ + レイアウト調整（viewer 高さ抑制 + sidebar 縦スクロール）
 * annotation 添付の PDF / text プレビュー表示（sidebar 内）
 * 添付パス解決ロジック追加（相対パスを `/sample-data/` 基準で解決）
-
+* text 添付時の iframe 廃止（fetch + テキスト表示）
+* Toolbar の簡素化（Load Sample 系削除、Load YAML 追加）
 
 ---
 
-## 22. 将来拡張候補（追加ロードマップ案）
+## 21. 次期マイルストーン（実装計画）
 
-### 22.1 Milestone 10: annotation 新規打点（作成）
-
-#### 目的
-
-viewer 上で annotation を新規作成できるようにする。
-
-#### 実装内容
-
-* 「打点モード ON/OFF」UI 追加
-* 点群または任意平面へのクリック座標取得
-* 一時 annotation（id/title/description/attachment 空）を内部状態へ追加
-* 追加後に marker と sidebar リストへ即反映
-
-#### 達成条件
-
-* クリック操作で annotation を新規追加できる
-* 追加点が marker と sidebar に表示される
-* 打点モード OFF 時は誤追加されない
-* 失敗時もアプリ全体がクラッシュしない
-
-### 22.2 Milestone 11: annotation 編集・保存
+### Milestone 12: YAML 入出力 UX 強化
 
 #### 目的
 
-作成した annotation を編集し、YAML として保存できるようにする。
+YAML の読み込み/保存運用を実務向けに安定化する。
 
 #### 実装内容
 
-* sidebar で title/description/attachment 編集
-* annotation 削除
-* YAML エクスポート（download）
-* YAML 再読込時の round-trip 整合確認
+* YAML drag & drop 対応
+* YAML import 時の差分プレビュー（置換確認）
+* YAML export 時のメタ情報付与（version / exportedAt）
+* YAML schema version の明示
 
 #### 達成条件
 
-* 追加・編集・削除内容を YAML で保存できる
-* 保存した YAML を再読込して同等状態を復元できる
+* 読み込みミス時に破壊的上書きが起きない
+* YAML 互換性方針（version）が文書化される
+
+### Milestone 13: annotation 編集 UX 改善
+
+#### 目的
+
+annotation 作成・編集の操作効率を上げる。
+
+#### 実装内容
+
+* 追加直後 annotation の自動選択
+* 作成時のデフォルト値テンプレート設定
+* 編集 undo/redo（最小1段階でも可）
+* バリデーション（空title警告など）
+
+#### 達成条件
+
+* annotation 作成から編集完了までのクリック数が削減される
+* 不正入力時に保存前検知できる
+
+### Milestone 14: 点群表示パフォーマンス第2段階
+
+#### 目的
+
+中〜大規模データでの体感操作性をさらに改善する。
+
+#### 実装内容
+
+* 画角・距離依存の動的サンプリング
+* 視点移動中の軽量表示（インタラクション中だけ点数抑制）
+* 表示統計パネル（fps / rendered points / source points）
+
+#### 達成条件
+
+* 既存データでズーム・回転中のフレーム落ちが減る
+* ユーザーが現在の描画負荷を把握できる
+
+### Milestone 15: 複数点群切替基盤
+
+#### 目的
+
+複数点群案件を扱うための基盤を導入する。
+
+#### 実装内容
+
+* 点群セット管理（リスト + アクティブ切替）
+* annotation と点群の紐付け管理
+* 点群切替時のカメラ初期化/保持ポリシー定義
+
+#### 達成条件
+
+* 2つ以上の点群を安全に切替表示できる
+* annotation の参照先混在が起きない
+
+### Milestone 16: 共有・再現性機能
+
+#### 目的
+
+作業状態の再現と共有を可能にする。
+
+#### 実装内容
+
+* URL パラメータで表示状態共有（点群ID、annotation ID、camera）
+* カメラ状態保存/復元
+* 最小限の読み取り専用共有モード
+
+#### 達成条件
+
+* 同一URLで同じ表示状態を再現できる
+* レビュー時の口頭説明依存を減らせる
+
+---
+
+## 22. 将来バックログ（優先度未確定）
+
+* LAZ 対応
+* E57 変換パイプライン
+* 点群分割ロード
+* LOD
+* intensity カラーマップ選択
+* URL パラメータによるシーン共有の高度化（権限付き共有など）
+* 複数点群同時表示（比較ビュー）
 
