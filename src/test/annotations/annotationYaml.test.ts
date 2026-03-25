@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { parseAnnotationYaml } from '../../features/annotations/annotationYaml'
+import {
+  parseAnnotationYaml,
+  serializeAnnotationYaml,
+} from '../../features/annotations/annotationYaml'
 import { SAMPLE_ANNOTATIONS_YAML } from '../../features/annotations/sampleAnnotationsYaml'
 
 describe('parseAnnotationYaml', () => {
@@ -19,5 +22,15 @@ describe('parseAnnotationYaml', () => {
     const invalid = `annotations:\n  - id: a\n    title: b\n    description: c\n    position:\n      x: nope\n      y: 0\n      z: 0\n`
 
     expect(() => parseAnnotationYaml(invalid)).toThrow('position.x must be a number')
+  })
+})
+
+describe('serializeAnnotationYaml', () => {
+  it('serializes and parses back without losing annotation fields', () => {
+    const parsed = parseAnnotationYaml(SAMPLE_ANNOTATIONS_YAML)
+    const yamlText = serializeAnnotationYaml(parsed)
+    const roundTrip = parseAnnotationYaml(yamlText)
+
+    expect(roundTrip).toEqual(parsed)
   })
 })

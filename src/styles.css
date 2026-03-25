@@ -305,3 +305,46 @@ body {
   text-decoration: underline;
   font-size: 0.82rem;
 }
+
+.annotation-edit-label {
+  display: block;
+  margin-top: 8px;
+  margin-bottom: 4px;
+  font-size: 0.78rem;
+  color: #a8c4ea;
+}
+
+.annotation-edit-input,
+.annotation-edit-textarea {
+  width: 100%;
+  border: 1px solid #304a71;
+  background: #16253a;
+  color: #dce9ff;
+  border-radius: 8px;
+  padding: 6px 8px;
+}
+
+.annotation-edit-textarea {
+  min-height: 72px;
+  resize: vertical;
+}
+
+.annotation-actions {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.annotation-action-button {
+  border: 1px solid #304a71;
+  background: #16253a;
+  color: #dce9ff;
+  border-radius: 8px;
+  padding: 6px 10px;
+  cursor: pointer;
+}
+
+.annotation-action-button.danger {
+  border-color: #6e2e39;
+  background: #3f1e24;
+}

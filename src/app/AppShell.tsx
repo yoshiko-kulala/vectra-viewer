@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Toolbar } from '../components/Toolbar'
 import { Sidebar } from '../components/Sidebar'
-import { parseAnnotationYaml } from '../features/annotations/annotationYaml'
+import { parseAnnotationYaml, serializeAnnotationYaml } from '../features/annotations/annotationYaml'
 import { SAMPLE_ANNOTATIONS_YAML } from '../features/annotations/sampleAnnotationsYaml'
 import { loadLasFromArrayBuffer, loadLasFromUrl } from '../features/loaders/lasLoader'
 import { loadPcdFromArrayBuffer } from '../features/loaders/pcdLoader'
@@ -41,6 +41,7 @@ export function AppShell() {
   useEffect(() => {
     sidebarWidthRef.current = sidebarWidth
   }, [sidebarWidth])
+
   const updatePointCloudData = useCallback((data: PointCloudData | null) => {
     setPointCloudData(data)
     setDisplayMode((current) => resolveDisplayMode(data, current))
@@ -169,35 +170,89 @@ export function AppShell() {
     setFocusRequestNonce((prev) => prev + 1)
   }, [])
 
-  const handleAnnotationCreate = useCallback((position: { x: number; y: number; z: number }) => {
-    let nextIndex = 1
-    const prefix = 'added_'
+  const handleAnnotationCreate = useCallback(
+    (position: { x: number; y: number; z: number }) => {
+      let nextIndex = 1
+      const prefix = 'added_'
 
-    for (const annotation of annotations) {
-      if (annotation.id.startsWith(prefix) === false) {
-        continue
+      for (const annotation of annotations) {
+        if (annotation.id.startsWith(prefix) === false) {
+          continue
+        }
+
+        const parsed = Number(annotation.id.slice(prefix.length))
+        if (Number.isFinite(parsed)) {
+          nextIndex = Math.max(nextIndex, parsed + 1)
+        }
       }
 
-      const parsed = Number(annotation.id.slice(prefix.length))
-      if (Number.isFinite(parsed)) {
-        nextIndex = Math.max(nextIndex, parsed + 1)
+      const createdId = prefix + String(nextIndex).padStart(3, '0')
+
+      setAnnotations((prev) => [
+        ...prev,
+        {
+          id: createdId,
+          title: 'New Annotation ' + String(nextIndex).padStart(3, '0'),
+          description: 'Created from viewer click.',
+          position,
+        },
+      ])
+
+      setAnnotationsVisible(true)
+    },
+    [annotations],
+  )
+
+  const handleUpdateAnnotation = useCallback(
+    (
+      annotationId: string,
+      updates: Partial<Pick<Annotation, 'title' | 'description' | 'attachment'>>,
+    ) => {
+      setAnnotations((prev) =>
+        prev.map((annotation) =>
+          annotation.id === annotationId
+            ? {
+                ...annotation,
+                ...updates,
+              }
+            : annotation,
+        ),
+      )
+      setAnnotationError(null)
+    },
+    [],
+  )
+
+  const handleDeleteAnnotation = useCallback(
+    (annotationId: string) => {
+      setAnnotations((prev) => prev.filter((annotation) => annotation.id !== annotationId))
+      setAnnotationError(null)
+
+      if (selectedAnnotationId === annotationId) {
+        setSelectedAnnotationId(null)
       }
+    },
+    [selectedAnnotationId],
+  )
+
+  const handleExportAnnotations = useCallback(() => {
+    try {
+      const yamlText = serializeAnnotationYaml(annotations)
+      const blob = new Blob([yamlText], { type: 'text/yaml;charset=utf-8' })
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = 'annotations.yaml'
+      link.style.display = 'none'
+      document.body.appendChild(link)
+      link.click()
+      document.body.removeChild(link)
+      URL.revokeObjectURL(url)
+      setAnnotationError(null)
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Failed to export annotations YAML.'
+      setAnnotationError(message)
     }
-
-    const createdId = prefix + String(nextIndex).padStart(3, '0')
-
-    setAnnotations((prev) => [
-      ...prev,
-      {
-        id: createdId,
-        title: 'New Annotation ' + String(nextIndex).padStart(3, '0'),
-        description: 'Created from viewer click.',
-        position,
-      },
-    ])
-
-    setAnnotationsVisible(true)
-    // New points are appended to the list; selection stays unchanged for now.
   }, [annotations])
 
   const handleSidebarResizeStart = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
@@ -307,6 +362,9 @@ export function AppShell() {
           selectedAnnotation={selectedAnnotation}
           selectedAnnotationId={selectedAnnotationId}
           onSelectAnnotation={handleSelectAnnotationFromSidebar}
+          onUpdateAnnotation={handleUpdateAnnotation}
+          onDeleteAnnotation={handleDeleteAnnotation}
+          onExportAnnotations={handleExportAnnotations}
           pointCount={pointCloudData?.pointCount ?? 0}
           sourcePointCount={pointCloudData?.sourcePointCount ?? 0}
           sampled={pointCloudData?.sampled ?? false}

@@ -1,6 +1,6 @@
 import { resolveAttachmentPath } from '../features/annotations/attachmentPath'
 import type { DisplayMode } from '../features/viewer/lib/displayMode'
-import type { Annotation } from '../types/annotation'
+import type { Annotation, AttachmentType } from '../types/annotation'
 
 type SidebarProps = {
   sourceLabel: string | null
@@ -11,6 +11,12 @@ type SidebarProps = {
   selectedAnnotation: Annotation | null
   selectedAnnotationId: string | null
   onSelectAnnotation: (annotationId: string) => void
+  onUpdateAnnotation: (
+    annotationId: string,
+    updates: Partial<Pick<Annotation, 'title' | 'description' | 'attachment'>>,
+  ) => void
+  onDeleteAnnotation: (annotationId: string) => void
+  onExportAnnotations: () => void
   pointCount: number
   sourcePointCount: number
   sampled: boolean
@@ -30,6 +36,9 @@ export function Sidebar({
   selectedAnnotation,
   selectedAnnotationId,
   onSelectAnnotation,
+  onUpdateAnnotation,
+  onDeleteAnnotation,
+  onExportAnnotations,
   pointCount,
   sourcePointCount,
   sampled,
@@ -40,8 +49,46 @@ export function Sidebar({
   loadError,
 }: SidebarProps) {
   const selectedAttachment = selectedAnnotation?.attachment
+  const selectedAttachmentType = selectedAttachment?.type ?? 'none'
   const resolvedAttachmentPath =
     selectedAttachment === undefined ? null : resolveAttachmentPath(selectedAttachment.path)
+
+  const handleAttachmentTypeChange = (nextType: AttachmentType | 'none') => {
+    if (selectedAnnotation === null) {
+      return
+    }
+
+    if (nextType === 'none') {
+      onUpdateAnnotation(selectedAnnotation.id, { attachment: undefined })
+      return
+    }
+
+    const currentPath = selectedAnnotation.attachment?.path ?? ''
+    onUpdateAnnotation(selectedAnnotation.id, {
+      attachment: {
+        type: nextType,
+        path: currentPath,
+      },
+    })
+  }
+
+  const handleAttachmentPathChange = (nextPath: string) => {
+    if (selectedAnnotation === null) {
+      return
+    }
+
+    const attachmentType = selectedAnnotation.attachment?.type
+    if (attachmentType === undefined) {
+      return
+    }
+
+    onUpdateAnnotation(selectedAnnotation.id, {
+      attachment: {
+        type: attachmentType,
+        path: nextPath,
+      },
+    })
+  }
 
   return (
     <aside className='sidebar' aria-label='Annotation sidebar'>
@@ -59,6 +106,11 @@ export function Sidebar({
       {loadError ? <p className='error-text'>{loadError}</p> : null}
 
       <h2>Annotation List</h2>
+      <div className='annotation-actions'>
+        <button type='button' className='annotation-action-button' onClick={onExportAnnotations}>
+          Download YAML
+        </button>
+      </div>
       {annotations.length === 0 ? (
         <p>No annotations loaded.</p>
       ) : (
@@ -84,12 +136,79 @@ export function Sidebar({
       {selectedAnnotation ? (
         <>
           <p>Selected annotation: {selectedAnnotation.id}</p>
-          <p>Title: {selectedAnnotation.title}</p>
-          <p>Description: {selectedAnnotation.description}</p>
+
+          <label className='annotation-edit-label' htmlFor='annotation-title-input'>
+            Title
+          </label>
+          <input
+            id='annotation-title-input'
+            className='annotation-edit-input'
+            type='text'
+            value={selectedAnnotation.title}
+            onChange={(event) =>
+              onUpdateAnnotation(selectedAnnotation.id, {
+                title: event.target.value,
+              })
+            }
+          />
+
+          <label className='annotation-edit-label' htmlFor='annotation-description-input'>
+            Description
+          </label>
+          <textarea
+            id='annotation-description-input'
+            className='annotation-edit-textarea'
+            value={selectedAnnotation.description}
+            onChange={(event) =>
+              onUpdateAnnotation(selectedAnnotation.id, {
+                description: event.target.value,
+              })
+            }
+          />
+
           <p>
             Position: {selectedAnnotation.position.x}, {selectedAnnotation.position.y},{' '}
             {selectedAnnotation.position.z}
           </p>
+
+          <label className='annotation-edit-label' htmlFor='annotation-attachment-type'>
+            Attachment Type
+          </label>
+          <select
+            id='annotation-attachment-type'
+            className='annotation-edit-input'
+            value={selectedAttachmentType}
+            onChange={(event) =>
+              handleAttachmentTypeChange(event.target.value as AttachmentType | 'none')
+            }
+          >
+            <option value='none'>none</option>
+            <option value='pdf'>pdf</option>
+            <option value='text'>text</option>
+          </select>
+
+          <label className='annotation-edit-label' htmlFor='annotation-attachment-path'>
+            Attachment Path
+          </label>
+          <input
+            id='annotation-attachment-path'
+            className='annotation-edit-input'
+            type='text'
+            value={selectedAttachment?.path ?? ''}
+            onChange={(event) => handleAttachmentPathChange(event.target.value)}
+            disabled={selectedAttachmentType === 'none'}
+          />
+
+          <div className='annotation-actions'>
+            <button
+              type='button'
+              className='annotation-action-button danger'
+              onClick={() => onDeleteAnnotation(selectedAnnotation.id)}
+            >
+              Delete Annotation
+            </button>
+          </div>
+
           {selectedAttachment ? (
             <p>
               Attachment: {selectedAttachment.type} ({selectedAttachment.path})

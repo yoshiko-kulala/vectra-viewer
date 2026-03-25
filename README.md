@@ -4,7 +4,7 @@ Lightweight web point-cloud viewer built with React + three.js.
 
 ## Current Status
 
-- Milestone 9 completed.
+- Milestone 11 completed (through 22.2: annotation edit/save).
 - PCD/LAS loading, display mode switching, annotation YAML loading, annotation selection, and attachment preview are implemented.
 - Performance milestone (style update without geometry rebuild) is implemented.
 
@@ -54,7 +54,6 @@ Unsupported (current scope):
 - `.laz`
 - `.e57`
 - Multi-point-cloud simultaneous rendering
-- Annotation GUI create/edit/save flow
 
 ## Sample Data Policy
 
@@ -87,6 +86,9 @@ Notes:
 - LAS large-data sampling (render cap) with sampling metadata display
 - Annotation YAML load and validation
 - Annotation marker rendering / toggle / click selection
+- Annotation point placement (viewer click)
+- Annotation sidebar edit / delete
+- Annotation YAML export download
 - Sidebar annotation list with click-to-focus camera movement
 - Draggable sidebar width resizer
 - Sidebar attachment preview:
@@ -110,7 +112,6 @@ Notes:
 
 - No LAZ decompression support
 - No E57 support
-- No annotation authoring UI (new point creation/edit/save)
 - No advanced PDF navigation features
 - No LOD / tiled streaming yet
 - If sample LAS path is missing, Vite may return `index.html`; app shows guidance error
@@ -122,13 +123,12 @@ Notes:
 - Sample/local PCD and LAS load successfully
 - Mode availability correctly enables/disables based on attributes
 - Annotation list selection updates sidebar details and camera focus
+- Annotation create / edit / delete / YAML download works
 - PDF/text attachment preview renders for selected annotations
 - Sidebar scroll and resize behavior works as expected
 
 ## Future Extensions
 
-- Annotation GUI create/edit/save
-- Annotation point placement from viewer interaction
 - LAZ support
 - E57 conversion pipeline
 - LOD / tiled streaming
