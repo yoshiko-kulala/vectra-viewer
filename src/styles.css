@@ -348,3 +348,18 @@ body {
   border-color: #6e2e39;
   background: #3f1e24;
 }
+
+.attachment-text-content {
+  margin: 0;
+  border: 1px solid #304a71;
+  border-radius: 8px;
+  background: #0f1724;
+  color: #dce9ff;
+  padding: 10px;
+  font-size: 0.8rem;
+  line-height: 1.35;
+  max-height: 220px;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
