@@ -1,7 +1,9 @@
 import { Buffer } from 'node:buffer'
 import { expect, test } from '@playwright/test'
 
-test('yaml file load, placement/edit/delete/export, and visibility toggles work', async ({ page }) => {
+test('yaml file load, placement/edit/delete/export, and visibility toggles work', async ({
+  page,
+}) => {
   await page.goto('/')
 
   await expect(page.getByRole('heading', { name: 'Vectra Viewer' })).toBeVisible()
@@ -9,10 +11,34 @@ test('yaml file load, placement/edit/delete/export, and visibility toggles work'
   await expect(page.getByText('Load PCD File')).toBeVisible()
   await expect(page.getByText('Load LAS File')).toBeVisible()
   await expect(page.getByText('Load YAML', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Flight OFF' })).toBeVisible()
+  await expect(page.locator('.viewer-canvas-container')).toHaveAttribute(
+    'data-keyboard-flight-mode',
+    'off',
+  )
   await expect(page.getByRole('button', { name: 'Load Sample PCD' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Load Sample LAS' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Load Sample YAML' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Save YAML' })).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Flight OFF' }).click()
+  await expect(page.getByRole('button', { name: 'Flight ON' })).toBeVisible()
+  await expect(page.locator('.viewer-canvas-container')).toHaveAttribute(
+    'data-keyboard-flight-mode',
+    'on',
+  )
+  await page.keyboard.down('w')
+  await page.keyboard.down('d')
+  await page.keyboard.down('ArrowUp')
+  await page.waitForTimeout(100)
+  await page.keyboard.up('ArrowUp')
+  await page.keyboard.up('d')
+  await page.keyboard.up('w')
+  await page.getByRole('button', { name: 'Flight ON' }).click()
+  await expect(page.locator('.viewer-canvas-container')).toHaveAttribute(
+    'data-keyboard-flight-mode',
+    'off',
+  )
 
   const yamlText = [
     'annotations:',
@@ -43,7 +69,10 @@ test('yaml file load, placement/edit/delete/export, and visibility toggles work'
 
   await expect(page.getByText('Annotations: 2')).toBeVisible()
   await expect(page.getByText('Annotation visibility: ON')).toBeVisible()
-  await expect(page.locator('.viewer-canvas-container')).toHaveAttribute('data-annotation-count', '2')
+  await expect(page.locator('.viewer-canvas-container')).toHaveAttribute(
+    'data-annotation-count',
+    '2',
+  )
   await expect(page.getByText('No annotation selected.')).toBeVisible()
 
   await page.getByRole('button', { name: 'Placement OFF' }).click()
@@ -72,7 +101,9 @@ test('yaml file load, placement/edit/delete/export, and visibility toggles work'
   await expect(page.getByText('Selected annotation: signboard_001')).toBeVisible()
 
   await page.getByLabel('Title').fill('Guide Board A (Edited)')
-  await expect(page.getByRole('button', { name: 'Guide Board A (Edited) signboard_001' })).toBeVisible()
+  await expect(
+    page.getByRole('button', { name: 'Guide Board A (Edited) signboard_001' }),
+  ).toBeVisible()
 
   await page.getByLabel('Description').fill('Updated description from e2e.')
   await expect(page.getByText('Updated description from e2e.')).toBeVisible()
@@ -94,5 +125,8 @@ test('yaml file load, placement/edit/delete/export, and visibility toggles work'
 
   await page.getByRole('button', { name: 'Annotations ON' }).click()
   await expect(page.getByText('Annotation visibility: OFF')).toBeVisible()
-  await expect(page.locator('.viewer-canvas-container')).toHaveAttribute('data-annotation-count', '0')
+  await expect(page.locator('.viewer-canvas-container')).toHaveAttribute(
+    'data-annotation-count',
+    '0',
+  )
 })

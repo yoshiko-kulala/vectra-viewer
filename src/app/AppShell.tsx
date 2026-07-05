@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Toolbar } from '../components/Toolbar'
 import { Sidebar } from '../components/Sidebar'
-import { parseAnnotationYaml, serializeAnnotationYaml } from '../features/annotations/annotationYaml'
+import {
+  parseAnnotationYaml,
+  serializeAnnotationYaml,
+} from '../features/annotations/annotationYaml'
 import { loadLasFromArrayBuffer } from '../features/loaders/lasLoader'
 import { loadPcdFromArrayBuffer } from '../features/loaders/pcdLoader'
 import { ThreeViewer } from '../features/viewer/components/ThreeViewer'
@@ -24,6 +27,7 @@ export function AppShell() {
   const [annotations, setAnnotations] = useState<Annotation[]>([])
   const [annotationsVisible, setAnnotationsVisible] = useState(true)
   const [annotationPlacementMode, setAnnotationPlacementMode] = useState(false)
+  const [keyboardFlightMode, setKeyboardFlightMode] = useState(false)
   const [selectedAnnotationId, setSelectedAnnotationId] = useState<string | null>(null)
   const [focusRequestNonce, setFocusRequestNonce] = useState(0)
   const [displayMode, setDisplayMode] = useState<DisplayMode>('mono')
@@ -126,7 +130,8 @@ export function AppShell() {
       setAnnotationsVisible(true)
       setSelectedAnnotationId(null)
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Failed to load annotation YAML file.'
+      const message =
+        error instanceof Error ? error.message : 'Failed to load annotation YAML file.'
       setAnnotationError(message)
       setAnnotations([])
       setSelectedAnnotationId(null)
@@ -146,6 +151,10 @@ export function AppShell() {
 
   const handleTogglePlacementMode = useCallback(() => {
     setAnnotationPlacementMode((prev) => prev === false)
+  }, [])
+
+  const handleToggleKeyboardFlightMode = useCallback(() => {
+    setKeyboardFlightMode((prev) => prev === false)
   }, [])
 
   const handleSelectAnnotationFromSidebar = useCallback((annotationId: string) => {
@@ -289,7 +298,7 @@ export function AppShell() {
   }, [selectedAnnotationId, focusRequestNonce])
 
   return (
-    <div className='app-shell'>
+    <div className="app-shell">
       <Toolbar
         onResetView={resetView}
         onLoadPcdFile={handleLoadPcdFile}
@@ -297,7 +306,9 @@ export function AppShell() {
         onLoadYamlFile={handleLoadYamlFile}
         onToggleAnnotations={handleToggleAnnotations}
         onTogglePlacementMode={handleTogglePlacementMode}
+        onToggleKeyboardFlightMode={handleToggleKeyboardFlightMode}
         annotationPlacementMode={annotationPlacementMode}
+        keyboardFlightMode={keyboardFlightMode}
         annotationsVisible={annotationsVisible}
         onDisplayModeChange={setDisplayMode}
         onPointSizeChange={setPointSize}
@@ -310,7 +321,7 @@ export function AppShell() {
         loadingLabel={loadingLabel}
       />
       <main
-        className='content-layout'
+        className="content-layout"
         style={{ '--sidebar-width': sidebarWidth + 'px' } as React.CSSProperties}
       >
         <ThreeViewer
@@ -318,6 +329,7 @@ export function AppShell() {
           annotations={annotations}
           annotationsVisible={annotationsVisible}
           annotationPlacementMode={annotationPlacementMode}
+          keyboardFlightMode={keyboardFlightMode}
           displayMode={displayMode}
           pointSize={pointSize}
           monoColor={monoColor}
@@ -329,10 +341,10 @@ export function AppShell() {
           onResetViewReady={handleResetViewReady}
         />
         <div
-          className='sidebar-resizer'
-          role='separator'
-          aria-label='Resize sidebar'
-          aria-orientation='vertical'
+          className="sidebar-resizer"
+          role="separator"
+          aria-label="Resize sidebar"
+          aria-orientation="vertical"
           onPointerDown={handleSidebarResizeStart}
         />
         <Sidebar

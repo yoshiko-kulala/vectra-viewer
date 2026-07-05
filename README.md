@@ -19,6 +19,7 @@ React + three.js ベースの軽量点群ビューアです。
 - `.pcd` / `.las` 読み込み
 - 点群表示モード切替（mono / rgb / intensity）
 - Point size / mono color 調整
+- キーボードのみで点群内を移動する Flight mode（W/S: local x 移動、A/D: angular z 回転、↑/↓: angular y 回転）
 - annotation YAML 読み込み
 - annotation 追加・選択・編集・削除
 - YAML ダウンロード

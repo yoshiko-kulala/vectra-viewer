@@ -3,10 +3,7 @@ import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import type { Annotation } from '../../../types/annotation'
 import type { PointCloudData, PointCloudLodLevel } from '../../../types/pointCloud'
-import {
-  createPointCloudObject,
-  updatePointCloudObjectStyle,
-} from '../lib/createPointCloudObject'
+import { createPointCloudObject, updatePointCloudObjectStyle } from '../lib/createPointCloudObject'
 import type { DisplayMode } from '../lib/displayMode'
 
 type AnnotationFocusRequest = {
@@ -19,6 +16,7 @@ type ThreeViewerProps = {
   annotations: Annotation[]
   annotationsVisible: boolean
   annotationPlacementMode: boolean
+  keyboardFlightMode: boolean
   displayMode: DisplayMode
   pointSize: number
   monoColor: string
@@ -26,7 +24,12 @@ type ThreeViewerProps = {
   focusRequest: AnnotationFocusRequest | null
   onAnnotationSelect: (annotationId: string | null) => void
   onAnnotationCreate: (position: { x: number; y: number; z: number }) => void
-  onRenderedPointStatsChange: (stats: { pointCount: number; sampled: boolean; sampleStep: number; fps: number | null }) => void
+  onRenderedPointStatsChange: (stats: {
+    pointCount: number
+    sampled: boolean
+    sampleStep: number
+    fps: number | null
+  }) => void
   onResetViewReady: (resetView: (() => void) | null) => void
 }
 
@@ -35,8 +38,54 @@ const ANNOTATION_MARKER_BASE = '#ff5f5f'
 const ANNOTATION_MARKER_BASE_EMISSIVE = '#8f1f1f'
 const ANNOTATION_MARKER_SELECTED = '#ffd166'
 const ANNOTATION_MARKER_SELECTED_EMISSIVE = '#a66300'
+const KEYBOARD_FLIGHT_MIN_SPEED = 0.8
+const KEYBOARD_FLIGHT_SPEED_FACTOR = 0.28
+const KEYBOARD_FLIGHT_ROTATION_SPEED = 1.8
+const KEYBOARD_FLIGHT_TARGET_DISTANCE = 10
+const KEYBOARD_FLIGHT_MAX_PITCH = Math.PI / 2 - 0.05
 
-function fitCameraToData(camera: THREE.PerspectiveCamera, controls: OrbitControls, data: PointCloudData) {
+function isEditableKeyboardTarget(target: EventTarget | null): boolean {
+  if (target instanceof HTMLElement === false) {
+    return false
+  }
+
+  const tagName = target.tagName.toLowerCase()
+  return (
+    target.isContentEditable ||
+    tagName === 'input' ||
+    tagName === 'textarea' ||
+    tagName === 'select'
+  )
+}
+
+function isFlightControlCode(code: string): boolean {
+  return (
+    code === 'KeyW' ||
+    code === 'KeyA' ||
+    code === 'KeyS' ||
+    code === 'KeyD' ||
+    code === 'ArrowUp' ||
+    code === 'ArrowDown' ||
+    code === 'ShiftLeft' ||
+    code === 'ShiftRight'
+  )
+}
+
+function resolveFlightYawPitch(camera: THREE.PerspectiveCamera): { yaw: number; pitch: number } {
+  const direction = new THREE.Vector3()
+  camera.getWorldDirection(direction)
+
+  return {
+    yaw: Math.atan2(-direction.x, -direction.z),
+    pitch: Math.asin(THREE.MathUtils.clamp(direction.y, -1, 1)),
+  }
+}
+
+function fitCameraToData(
+  camera: THREE.PerspectiveCamera,
+  controls: OrbitControls,
+  data: PointCloudData,
+) {
   const bounds = data.bounds
   if (bounds === undefined) {
     return
@@ -48,7 +97,9 @@ function fitCameraToData(camera: THREE.PerspectiveCamera, controls: OrbitControl
   const size = new THREE.Vector3().subVectors(max, min)
   const radius = Math.max(size.length() * 0.5, 1)
 
-  camera.position.copy(center.clone().add(new THREE.Vector3(1, 1, 1).normalize().multiplyScalar(radius * 2.2)))
+  camera.position.copy(
+    center.clone().add(new THREE.Vector3(1, 1, 1).normalize().multiplyScalar(radius * 2.2)),
+  )
   controls.target.copy(center)
   camera.near = Math.max(radius / 100, 0.01)
   camera.far = Math.max(radius * 20, 100)
@@ -63,7 +114,9 @@ function applyAnnotationMarkerStyle(marker: THREE.Mesh, selected: boolean) {
   }
 
   material.color.set(selected ? ANNOTATION_MARKER_SELECTED : ANNOTATION_MARKER_BASE)
-  material.emissive.set(selected ? ANNOTATION_MARKER_SELECTED_EMISSIVE : ANNOTATION_MARKER_BASE_EMISSIVE)
+  material.emissive.set(
+    selected ? ANNOTATION_MARKER_SELECTED_EMISSIVE : ANNOTATION_MARKER_BASE_EMISSIVE,
+  )
 }
 
 function resolveLodLevels(data: PointCloudData): PointCloudLodLevel[] {
@@ -112,6 +165,7 @@ export function ThreeViewer({
   annotations,
   annotationsVisible,
   annotationPlacementMode,
+  keyboardFlightMode,
   displayMode,
   pointSize,
   monoColor,
@@ -133,6 +187,10 @@ export function ThreeViewer({
   const pointSizeRef = useRef(pointSize)
   const annotationsVisibleRef = useRef(annotationsVisible)
   const annotationPlacementModeRef = useRef(annotationPlacementMode)
+  const keyboardFlightModeRef = useRef(keyboardFlightMode)
+  const pressedFlightKeysRef = useRef<Set<string>>(new Set())
+  const flightYawRef = useRef(0)
+  const flightPitchRef = useRef(0)
   const onAnnotationCreateRef = useRef(onAnnotationCreate)
   const onRenderedPointStatsChangeRef = useRef(onRenderedPointStatsChange)
   const pointCloudDataRef = useRef<PointCloudData | null>(pointCloudData)
@@ -161,6 +219,25 @@ export function ThreeViewer({
   useEffect(() => {
     annotationPlacementModeRef.current = annotationPlacementMode
   }, [annotationPlacementMode])
+
+  useEffect(() => {
+    keyboardFlightModeRef.current = keyboardFlightMode
+    if (keyboardFlightMode === false) {
+      pressedFlightKeysRef.current.clear()
+    }
+
+    const controls = controlsRef.current
+    if (controls) {
+      controls.enabled = keyboardFlightMode === false
+    }
+
+    const camera = cameraRef.current
+    if (keyboardFlightMode && camera) {
+      const orientation = resolveFlightYawPitch(camera)
+      flightYawRef.current = orientation.yaw
+      flightPitchRef.current = orientation.pitch
+    }
+  }, [keyboardFlightMode])
 
   useEffect(() => {
     onAnnotationCreateRef.current = onAnnotationCreate
@@ -197,6 +274,7 @@ export function ThreeViewer({
 
     const controls = new OrbitControls(camera, renderer.domElement)
     controls.enableDamping = true
+    controls.enabled = keyboardFlightModeRef.current === false
     controls.target.set(0, 0, 0)
 
     const gridHelper = new THREE.GridHelper(10, 20, '#35507d', '#273752')
@@ -210,8 +288,17 @@ export function ThreeViewer({
 
     const raycaster = new THREE.Raycaster()
     const centerNdc = new THREE.Vector2(0, 0)
+    const flightEuler = new THREE.Euler(0, 0, 0, 'YXZ')
+    const forwardVector = new THREE.Vector3()
+    const movementVector = new THREE.Vector3()
     let lastPointerButton: number | null = null
     let pointerDown: { x: number; y: number; button: number } | null = null
+
+    const syncFlightOrientationFromCamera = () => {
+      const orientation = resolveFlightYawPitch(camera)
+      flightYawRef.current = orientation.yaw
+      flightPitchRef.current = orientation.pitch
+    }
 
     const resolveNextLodIndex = (data: PointCloudData, currentIndex: number) => {
       const levels = resolveLodLevels(data)
@@ -226,7 +313,8 @@ export function ThreeViewer({
 
       const radius = getBoundsRadius(data.bounds)
       const distanceToTarget = camera.position.distanceTo(controls.target)
-      const projectedRatio = (distanceToTarget * Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5))) /
+      const projectedRatio =
+        (distanceToTarget * Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5))) /
         Math.max(radius, 1e-6)
 
       let nextIndex = maxIndex
@@ -286,6 +374,7 @@ export function ThreeViewer({
 
       if (fitCameraOnDataChange && lastFittedDataRef.current !== data) {
         fitCameraToData(camera, controls, data)
+        syncFlightOrientationFromCamera()
         lastFittedDataRef.current = data
       }
 
@@ -336,7 +425,9 @@ export function ThreeViewer({
       }
 
       const distanceToTarget = camera.position.distanceTo(controls.target)
-      return camera.position.clone().add(raycaster.ray.direction.clone().multiplyScalar(distanceToTarget))
+      return camera.position
+        .clone()
+        .add(raycaster.ray.direction.clone().multiplyScalar(distanceToTarget))
     }
 
     const pickAnnotationAtClientPoint = (clientX: number, clientY: number) => {
@@ -397,7 +488,103 @@ export function ThreeViewer({
       controls.update()
     }
 
+    const updateFlightTarget = () => {
+      camera.getWorldDirection(forwardVector)
+      controls.target
+        .copy(camera.position)
+        .add(forwardVector.multiplyScalar(KEYBOARD_FLIGHT_TARGET_DISTANCE))
+      controls.update()
+    }
+
+    const applyKeyboardFlight = (deltaSeconds: number) => {
+      if (keyboardFlightModeRef.current === false) {
+        return false
+      }
+
+      const pressedKeys = pressedFlightKeysRef.current
+      if (pressedKeys.size === 0) {
+        updateFlightTarget()
+        return false
+      }
+
+      const fastMode = pressedKeys.has('ShiftLeft') || pressedKeys.has('ShiftRight')
+      const radius = getBoundsRadius(pointCloudDataRef.current?.bounds)
+      const moveSpeed =
+        Math.max(KEYBOARD_FLIGHT_MIN_SPEED, radius * KEYBOARD_FLIGHT_SPEED_FACTOR) *
+        (fastMode ? 3 : 1)
+      const rotationSpeed = KEYBOARD_FLIGHT_ROTATION_SPEED * (fastMode ? 1.5 : 1)
+
+      const angularZInput = (pressedKeys.has('KeyA') ? 1 : 0) - (pressedKeys.has('KeyD') ? 1 : 0)
+      const angularYInput =
+        (pressedKeys.has('ArrowDown') ? 1 : 0) - (pressedKeys.has('ArrowUp') ? 1 : 0)
+
+      if (angularZInput !== 0 || angularYInput !== 0) {
+        flightYawRef.current += angularZInput * rotationSpeed * deltaSeconds
+        flightPitchRef.current = THREE.MathUtils.clamp(
+          flightPitchRef.current - angularYInput * rotationSpeed * deltaSeconds,
+          -KEYBOARD_FLIGHT_MAX_PITCH,
+          KEYBOARD_FLIGHT_MAX_PITCH,
+        )
+        flightEuler.set(flightPitchRef.current, flightYawRef.current, 0)
+        camera.quaternion.setFromEuler(flightEuler)
+      }
+
+      camera.getWorldDirection(forwardVector)
+      movementVector.set(0, 0, 0)
+
+      if (pressedKeys.has('KeyW')) {
+        movementVector.add(forwardVector)
+      }
+      if (pressedKeys.has('KeyS')) {
+        movementVector.sub(forwardVector)
+      }
+
+      if (movementVector.lengthSq() > 0) {
+        camera.position.add(movementVector.normalize().multiplyScalar(moveSpeed * deltaSeconds))
+      }
+
+      updateFlightTarget()
+      syncLodWithCamera(false)
+      return true
+    }
+
+    const handleFlightKeyDown = (event: KeyboardEvent) => {
+      if (keyboardFlightModeRef.current === false || isEditableKeyboardTarget(event.target)) {
+        return
+      }
+
+      if (isFlightControlCode(event.code) === false) {
+        return
+      }
+
+      event.preventDefault()
+      pressedFlightKeysRef.current.add(event.code)
+      interactionActiveRef.current = true
+    }
+
+    const handleFlightKeyUp = (event: KeyboardEvent) => {
+      if (isFlightControlCode(event.code) === false) {
+        return
+      }
+
+      pressedFlightKeysRef.current.delete(event.code)
+      if (pressedFlightKeysRef.current.size === 0) {
+        interactionActiveRef.current = false
+        syncLodWithCamera(true)
+      }
+    }
+
+    const handleWindowBlur = () => {
+      pressedFlightKeysRef.current.clear()
+      interactionActiveRef.current = false
+      syncLodWithCamera(true)
+    }
+
     const handlePointerDown = (event: PointerEvent) => {
+      if (keyboardFlightModeRef.current) {
+        return
+      }
+
       lastPointerButton = event.button
       pointerDown = {
         x: event.clientX,
@@ -407,6 +594,10 @@ export function ThreeViewer({
     }
 
     const handlePointerUp = (event: PointerEvent) => {
+      if (keyboardFlightModeRef.current) {
+        return
+      }
+
       const down = pointerDown
       pointerDown = null
       if (down === null || down.button !== 0 || event.button !== 0) {
@@ -435,6 +626,10 @@ export function ThreeViewer({
     }
 
     const handleControlStart = () => {
+      if (keyboardFlightModeRef.current) {
+        return
+      }
+
       interactionActiveRef.current = true
       if (lastPointerButton === 0) {
         recenterOrbitTargetFromScreenCenter()
@@ -444,16 +639,27 @@ export function ThreeViewer({
     }
 
     const handleControlChange = () => {
+      if (keyboardFlightModeRef.current) {
+        return
+      }
+
       syncLodWithCamera(false)
     }
 
     const handleControlEnd = () => {
+      if (keyboardFlightModeRef.current) {
+        return
+      }
+
       interactionActiveRef.current = false
       syncLodWithCamera(true)
     }
 
     renderer.domElement.addEventListener('pointerdown', handlePointerDown)
     renderer.domElement.addEventListener('pointerup', handlePointerUp)
+    window.addEventListener('keydown', handleFlightKeyDown)
+    window.addEventListener('keyup', handleFlightKeyUp)
+    window.addEventListener('blur', handleWindowBlur)
     controls.addEventListener('start', handleControlStart)
     controls.addEventListener('change', handleControlChange)
     controls.addEventListener('end', handleControlEnd)
@@ -462,6 +668,7 @@ export function ThreeViewer({
       camera.position.copy(DEFAULT_CAMERA_POSITION)
       controls.target.set(0, 0, 0)
       controls.update()
+      syncFlightOrientationFromCamera()
       syncLodWithCamera(true)
     }
     onResetViewReady(resetView)
@@ -486,7 +693,15 @@ export function ThreeViewer({
         fpsFrameCounterRef.current = 0
       }
 
-      controls.update()
+      const deltaSeconds =
+        lastFrameTimeRef.current === null
+          ? 0
+          : Math.min((now - lastFrameTimeRef.current) / 1000, 0.05)
+      lastFrameTimeRef.current = now
+
+      if (applyKeyboardFlight(deltaSeconds) === false) {
+        controls.update()
+      }
       renderer.render(scene, camera)
 
       fpsFrameCounterRef.current += 1
@@ -522,6 +737,9 @@ export function ThreeViewer({
       controls.removeEventListener('end', handleControlEnd)
       renderer.domElement.removeEventListener('pointerdown', handlePointerDown)
       renderer.domElement.removeEventListener('pointerup', handlePointerUp)
+      window.removeEventListener('keydown', handleFlightKeyDown)
+      window.removeEventListener('keyup', handleFlightKeyUp)
+      window.removeEventListener('blur', handleWindowBlur)
       controls.dispose()
       renderer.dispose()
 
@@ -666,7 +884,11 @@ export function ThreeViewer({
       return
     }
 
-    const nextTarget = new THREE.Vector3(annotation.position.x, annotation.position.y, annotation.position.z)
+    const nextTarget = new THREE.Vector3(
+      annotation.position.x,
+      annotation.position.y,
+      annotation.position.z,
+    )
     const offset = camera.position.clone().sub(controls.target)
 
     if (offset.lengthSq() < 1e-6) {
@@ -676,16 +898,21 @@ export function ThreeViewer({
     controls.target.copy(nextTarget)
     camera.position.copy(nextTarget.clone().add(offset))
     controls.update()
+
+    const orientation = resolveFlightYawPitch(camera)
+    flightYawRef.current = orientation.yaw
+    flightPitchRef.current = orientation.pitch
   }, [annotations, focusRequest])
 
   return (
-    <section className='viewer-panel' aria-label='Point cloud viewer'>
+    <section className="viewer-panel" aria-label="Point cloud viewer">
       <div
         ref={mountRef}
-        className='viewer-canvas-container'
+        className="viewer-canvas-container"
         data-point-count={pointCloudData?.pointCount ?? 0}
         data-annotation-count={annotationsVisible ? annotations.length : 0}
         data-selected-annotation-id={selectedAnnotationId ?? ''}
+        data-keyboard-flight-mode={keyboardFlightMode ? 'on' : 'off'}
       />
     </section>
   )
