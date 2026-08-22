@@ -5,6 +5,7 @@ type ToolbarProps = {
   onResetView: (() => void) | null
   onLoadPcdFile: (file: File) => void
   onLoadLasFile: (file: File) => void
+  onLoadPlyFile: (file: File) => void
   onLoadYamlFile: (file: File) => void
   onToggleAnnotations: () => void
   onTogglePlacementMode: () => void
@@ -27,6 +28,7 @@ export function Toolbar({
   onResetView,
   onLoadPcdFile,
   onLoadLasFile,
+  onLoadPlyFile,
   onLoadYamlFile,
   onToggleAnnotations,
   onTogglePlacementMode,
@@ -46,13 +48,14 @@ export function Toolbar({
 }: ToolbarProps) {
   const pcdFileInputId = useId()
   const lasFileInputId = useId()
+  const plyFileInputId = useId()
   const yamlFileInputId = useId()
 
   return (
     <header className="toolbar">
       <div className="toolbar-left">
         <h1>Vectra Viewer</h1>
-        <span className="status-tag">{loading ? loadingLabel : 'PCD/LAS loader ready'}</span>
+        <span className="status-tag">{loading ? loadingLabel : 'PCD/LAS/PLY loader ready'}</span>
       </div>
       <div className="toolbar-right">
         <label htmlFor={pcdFileInputId} className={'file-button' + (loading ? ' is-disabled' : '')}>
@@ -68,6 +71,24 @@ export function Toolbar({
             const file = event.target.files?.[0]
             if (file) {
               onLoadPcdFile(file)
+              event.target.value = ''
+            }
+          }}
+        />
+
+        <label htmlFor={plyFileInputId} className={'file-button' + (loading ? ' is-disabled' : '')}>
+          Load PLY File
+        </label>
+        <input
+          id={plyFileInputId}
+          className="file-input"
+          type="file"
+          accept=".ply"
+          disabled={loading}
+          onChange={(event) => {
+            const file = event.target.files?.[0]
+            if (file) {
+              onLoadPlyFile(file)
               event.target.value = ''
             }
           }}

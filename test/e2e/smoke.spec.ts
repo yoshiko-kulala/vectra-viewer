@@ -10,6 +10,7 @@ test('yaml file load, placement/edit/delete/export, and visibility toggles work'
   await expect(page.locator('canvas.viewer-canvas')).toBeVisible()
   await expect(page.getByText('Load PCD File')).toBeVisible()
   await expect(page.getByText('Load LAS File')).toBeVisible()
+  await expect(page.getByText('Load PLY File')).toBeVisible()
   await expect(page.getByText('Load YAML', { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Flight OFF' })).toBeVisible()
   await expect(page.locator('.viewer-canvas-container')).toHaveAttribute(

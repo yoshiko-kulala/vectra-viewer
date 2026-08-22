@@ -7,6 +7,7 @@ import {
 } from '../features/annotations/annotationYaml'
 import { loadLasFromArrayBuffer } from '../features/loaders/lasLoader'
 import { loadPcdFromArrayBuffer } from '../features/loaders/pcdLoader'
+import { loadPlyFromFile } from '../features/loaders/plyLoader'
 import { ThreeViewer } from '../features/viewer/components/ThreeViewer'
 import {
   getModeAvailability,
@@ -109,6 +110,31 @@ export function AppShell() {
         setSourceLabel(file.name)
       } catch (error) {
         const message = error instanceof Error ? error.message : 'Failed to load LAS file.'
+        setLoadError(message)
+        updatePointCloudData(null)
+        setSourceLabel(null)
+      } finally {
+        setLoading(false)
+      }
+    },
+    [updatePointCloudData],
+  )
+
+  const handleLoadPlyFile = useCallback(
+    async (file: File) => {
+      try {
+        setLoading(true)
+        setLoadingLabel('Loading PLY file: ' + file.name)
+        setLoadError(null)
+        const loaded = await loadPlyFromFile(file, {
+          onProgress: (progress) =>
+            setLoadingLabel(`Loading PLY file: ${file.name} (${Math.round(progress * 100)}%)`),
+        })
+        updatePointCloudData(loaded)
+        setDisplayMode(loaded.attributes.hasRGB ? 'rgb' : 'mono')
+        setSourceLabel(file.name)
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'Failed to load PLY file.'
         setLoadError(message)
         updatePointCloudData(null)
         setSourceLabel(null)
@@ -303,6 +329,7 @@ export function AppShell() {
         onResetView={resetView}
         onLoadPcdFile={handleLoadPcdFile}
         onLoadLasFile={handleLoadLasFile}
+        onLoadPlyFile={handleLoadPlyFile}
         onLoadYamlFile={handleLoadYamlFile}
         onToggleAnnotations={handleToggleAnnotations}
         onTogglePlacementMode={handleTogglePlacementMode}
