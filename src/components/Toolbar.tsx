@@ -10,8 +10,10 @@ type ToolbarProps = {
   onToggleAnnotations: () => void
   onTogglePlacementMode: () => void
   onToggleKeyboardFlightMode: () => void
+  onOpenControllerSettings: () => void
   annotationPlacementMode: boolean
   keyboardFlightMode: boolean
+  controllerLabel: string
   annotationsVisible: boolean
   onDisplayModeChange: (mode: DisplayMode) => void
   onPointSizeChange: (size: number) => void
@@ -33,8 +35,10 @@ export function Toolbar({
   onToggleAnnotations,
   onTogglePlacementMode,
   onToggleKeyboardFlightMode,
+  onOpenControllerSettings,
   annotationPlacementMode,
   keyboardFlightMode,
+  controllerLabel,
   annotationsVisible,
   onDisplayModeChange,
   onPointSizeChange,
@@ -151,6 +155,10 @@ export function Toolbar({
           onClick={onToggleKeyboardFlightMode}
         >
           Flight {keyboardFlightMode ? 'ON' : 'OFF'}
+        </button>
+
+        <button type="button" onClick={onOpenControllerSettings} title={controllerLabel}>
+          Controller: {controllerLabel}
         </button>
 
         <label className="control-label" htmlFor="display-mode-select">

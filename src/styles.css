@@ -58,6 +58,83 @@ body {
   color: #a8c4ea;
 }
 
+.gamepad-settings {
+  position: fixed;
+  z-index: 20;
+  top: 72px;
+  right: 20px;
+  width: min(520px, calc(100vw - 40px));
+  max-height: calc(100vh - 92px);
+  overflow: auto;
+  border: 1px solid #496b9d;
+  border-radius: 14px;
+  padding: 16px;
+  background: rgba(9, 17, 29, 0.98);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.48);
+}
+
+.gamepad-settings-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.gamepad-settings h2,
+.gamepad-settings p {
+  margin: 0;
+}
+
+.gamepad-settings button,
+.gamepad-settings select {
+  border: 1px solid #304a71;
+  background: #16253a;
+  color: #dce9ff;
+  border-radius: 8px;
+  padding: 6px 10px;
+}
+
+.gamepad-settings > label,
+.gamepad-mapping-grid label {
+  display: grid;
+  gap: 5px;
+  color: #b9ccec;
+  font-size: 0.82rem;
+}
+
+.gamepad-settings > label {
+  margin-top: 14px;
+}
+
+.gamepad-help {
+  margin-top: 10px !important;
+  color: #a8bedf;
+  font-size: 0.82rem;
+}
+
+.gamepad-warning {
+  margin-top: 8px !important;
+  color: #ffd166;
+}
+
+.gamepad-mapping-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(130px, 0.65fr);
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.gamepad-invert {
+  display: flex !important;
+  align-items: center;
+  align-self: end;
+  min-height: 32px;
+}
+
+.gamepad-deadzone input {
+  width: 100%;
+}
+
 .toolbar-right {
   display: flex;
   gap: 8px;
@@ -70,6 +147,13 @@ body {
   color: #8da9cf;
   border-radius: 8px;
   padding: 6px 10px;
+}
+
+.toolbar-right button[title] {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .toolbar-right button:enabled,
@@ -276,7 +360,6 @@ body {
   font-size: 0.72rem;
   color: #9eb7dc;
 }
-
 
 .attachment-panel {
   display: grid;

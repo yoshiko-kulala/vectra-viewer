@@ -8,6 +8,8 @@ import {
 import { loadLasFromArrayBuffer } from '../features/loaders/lasLoader'
 import { loadPcdFromArrayBuffer } from '../features/loaders/pcdLoader'
 import { loadPlyFromFile } from '../features/loaders/plyLoader'
+import { GamepadSettingsPanel } from '../features/gamepad/GamepadSettingsPanel'
+import { useGamepadSettings } from '../features/gamepad/useGamepadSettings'
 import { ThreeViewer } from '../features/viewer/components/ThreeViewer'
 import {
   getModeAvailability,
@@ -29,6 +31,7 @@ export function AppShell() {
   const [annotationsVisible, setAnnotationsVisible] = useState(true)
   const [annotationPlacementMode, setAnnotationPlacementMode] = useState(false)
   const [keyboardFlightMode, setKeyboardFlightMode] = useState(false)
+  const [gamepadSettingsOpen, setGamepadSettingsOpen] = useState(false)
   const [selectedAnnotationId, setSelectedAnnotationId] = useState<string | null>(null)
   const [focusRequestNonce, setFocusRequestNonce] = useState(0)
   const [displayMode, setDisplayMode] = useState<DisplayMode>('mono')
@@ -42,6 +45,7 @@ export function AppShell() {
     fps: null as number | null,
   })
   const sidebarWidthRef = useRef(sidebarWidth)
+  const gamepadSettings = useGamepadSettings()
 
   const modeAvailability = useMemo(() => getModeAvailability(pointCloudData), [pointCloudData])
 
@@ -334,8 +338,10 @@ export function AppShell() {
         onToggleAnnotations={handleToggleAnnotations}
         onTogglePlacementMode={handleTogglePlacementMode}
         onToggleKeyboardFlightMode={handleToggleKeyboardFlightMode}
+        onOpenControllerSettings={() => setGamepadSettingsOpen(true)}
         annotationPlacementMode={annotationPlacementMode}
         keyboardFlightMode={keyboardFlightMode}
+        controllerLabel={gamepadSettings.selectedDevice?.id ?? 'None'}
         annotationsVisible={annotationsVisible}
         onDisplayModeChange={setDisplayMode}
         onPointSizeChange={setPointSize}
@@ -357,6 +363,8 @@ export function AppShell() {
           annotationsVisible={annotationsVisible}
           annotationPlacementMode={annotationPlacementMode}
           keyboardFlightMode={keyboardFlightMode}
+          gamepadIndex={gamepadSettings.selectedGamepadIndex}
+          gamepadMapping={gamepadSettings.mapping}
           displayMode={displayMode}
           pointSize={pointSize}
           monoColor={monoColor}
@@ -397,6 +405,16 @@ export function AppShell() {
           loadError={loadError}
         />
       </main>
+      <GamepadSettingsPanel
+        open={gamepadSettingsOpen}
+        devices={gamepadSettings.devices}
+        selectedId={gamepadSettings.selectedId}
+        selectedDevice={gamepadSettings.selectedDevice}
+        mapping={gamepadSettings.mapping}
+        onClose={() => setGamepadSettingsOpen(false)}
+        onSelectedIdChange={gamepadSettings.setSelectedId}
+        onMappingChange={gamepadSettings.setMapping}
+      />
     </div>
   )
 }

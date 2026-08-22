@@ -4,6 +4,7 @@ import {
   DEFAULT_MAX_RENDER_POINTS,
   DEFAULT_MEDIUM_LOD_MULTIPLIER,
 } from './lasLoader'
+import { buildSpatialChunks } from '../viewer/lib/spatialChunks'
 
 type PlyScalarType = 'char' | 'uchar' | 'short' | 'ushort' | 'int' | 'uint' | 'float' | 'double'
 
@@ -304,6 +305,9 @@ function toPointCloudData(
   if (medium.pointCount > coarse.pointCount) lodLevels.push(sampled('medium', medium))
   if (points.pointCount > medium.pointCount) lodLevels.push(sampled('fine', points))
 
+  const bounds = computeBounds(points.positions)
+  const referenceLevel = lodLevels[lodLevels.length - 1]
+
   return {
     positions: coarse.positions,
     colors: coarse.colors,
@@ -313,7 +317,8 @@ function toPointCloudData(
     sampled: coarse.pointCount < sourcePointCount,
     sampleStep: Math.max(1, Math.round(sourcePointCount / coarse.pointCount)),
     lodLevels,
-    bounds: computeBounds(points.positions),
+    spatialChunks: bounds ? buildSpatialChunks(referenceLevel, bounds) : undefined,
+    bounds,
     attributes: {
       hasRGB: points.colors !== undefined,
       hasIntensity: points.intensity !== undefined,

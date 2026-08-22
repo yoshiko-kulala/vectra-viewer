@@ -19,12 +19,12 @@ React + three.js ベースの軽量点群ビューアです。
 - `.pcd` / `.las` / `.ply` 読み込み
 - 点群表示モード切替（mono / rgb / intensity）
 - Point size / mono color 調整
-- キーボードのみで点群内を移動する Flight mode（W/S: local x 移動、A/D: angular z 回転、↑/↓: angular y 回転）
+- キーボードまたはPC接続コントローラで点群内を移動する Flight mode（Ubuntu対応、前後・左右平行移動、Yaw/Pitch/ロールの無制限回転、デバイス・軸・ボタン割当変更可）
 - annotation YAML 読み込み
 - annotation 追加・選択・編集・削除
 - YAML ダウンロード
 - attachment プレビュー（pdf / text）
-- 大規模LAS/PLY向けサンプリング + 動的LOD（PLYは疎読み対応）
+- 大規模LAS/PLY向けサンプリング + 動的LOD（移動中もカメラ近傍は高密度表示、PLYは疎読み対応）
 - Sidebar の表示統計（rendered points / source points / sampling / fps）
 
 ## スクリプト

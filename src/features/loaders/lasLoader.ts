@@ -1,4 +1,5 @@
 import type { PointCloudData, PointCloudLodLevel } from '../../types/pointCloud'
+import { buildSpatialChunks } from '../viewer/lib/spatialChunks'
 
 type LasHeader = {
   versionMajor: number
@@ -196,7 +197,11 @@ function reservoirSampleRange(totalCount: number, targetCount: number, seed: num
   return reservoir
 }
 
-function reservoirSampleFromArray(values: Uint32Array, targetCount: number, seed: number): Uint32Array {
+function reservoirSampleFromArray(
+  values: Uint32Array,
+  targetCount: number,
+  seed: number,
+): Uint32Array {
   if (targetCount >= values.length) {
     return values.slice()
   }
@@ -317,7 +322,10 @@ export function parseLasToPointCloudData(
   const view = new DataView(buffer)
   const rgbOffset = getRgbOffset(header.pointFormat)
 
-  const coarseTarget = Math.max(1, Math.min(header.pointCount, options.maxPoints ?? DEFAULT_MAX_RENDER_POINTS))
+  const coarseTarget = Math.max(
+    1,
+    Math.min(header.pointCount, options.maxPoints ?? DEFAULT_MAX_RENDER_POINTS),
+  )
   const mediumTarget = Math.max(
     coarseTarget,
     Math.min(header.pointCount, coarseTarget * DEFAULT_MEDIUM_LOD_MULTIPLIER),
@@ -357,6 +365,7 @@ export function parseLasToPointCloudData(
   }
 
   const referenceLevel = lodLevels[lodLevels.length - 1]
+  const bounds = computeBounds(referenceLevel.positions)
 
   return {
     positions: coarseLevel.positions,
@@ -367,7 +376,8 @@ export function parseLasToPointCloudData(
     sampled: coarseLevel.sampled,
     sampleStep: coarseLevel.sampleStep,
     lodLevels,
-    bounds: computeBounds(referenceLevel.positions),
+    spatialChunks: bounds ? buildSpatialChunks(referenceLevel, bounds) : undefined,
+    bounds,
     attributes: {
       hasRGB: Boolean(referenceLevel.colors && referenceLevel.colors.length > 0),
       hasIntensity: Boolean(referenceLevel.intensity && referenceLevel.intensity.length > 0),

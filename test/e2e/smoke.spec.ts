@@ -13,6 +13,7 @@ test('yaml file load, placement/edit/delete/export, and visibility toggles work'
   await expect(page.getByText('Load PLY File')).toBeVisible()
   await expect(page.getByText('Load YAML', { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Flight OFF' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Controller: None' })).toBeVisible()
   await expect(page.locator('.viewer-canvas-container')).toHaveAttribute(
     'data-keyboard-flight-mode',
     'off',
@@ -22,6 +23,11 @@ test('yaml file load, placement/edit/delete/export, and visibility toggles work'
   await expect(page.getByRole('button', { name: 'Load Sample YAML' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Save YAML' })).toHaveCount(0)
 
+  await page.getByRole('button', { name: 'Controller: None' }).click()
+  await expect(page.getByRole('heading', { name: 'Controller Settings (Ubuntu)' })).toBeVisible()
+  await expect(page.getByText('No controller detected.')).toBeVisible()
+  await page.getByRole('button', { name: 'Close' }).click()
+
   await page.getByRole('button', { name: 'Flight OFF' }).click()
   await expect(page.getByRole('button', { name: 'Flight ON' })).toBeVisible()
   await expect(page.locator('.viewer-canvas-container')).toHaveAttribute(
@@ -29,12 +35,14 @@ test('yaml file load, placement/edit/delete/export, and visibility toggles work'
     'on',
   )
   await page.keyboard.down('w')
+  await page.keyboard.down('e')
   await page.keyboard.down('d')
   await page.keyboard.down('ArrowUp')
   await page.waitForTimeout(100)
   await page.keyboard.up('ArrowUp')
   await page.keyboard.up('d')
   await page.keyboard.up('w')
+  await page.keyboard.up('e')
   await page.getByRole('button', { name: 'Flight ON' }).click()
   await expect(page.locator('.viewer-canvas-container')).toHaveAttribute(
     'data-keyboard-flight-mode',
